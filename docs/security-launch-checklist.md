@@ -1,0 +1,12 @@
+# Security, privacy & clinical launch checklist (all must pass before real clients)
+- [ ] Qualified legal review: HIPAA applicability, US state privacy/licensing, UK GDPR/DPA/PECR
+- [ ] Clinical review of standards, confidentiality limits, escalation workflow, crisis copy
+- [ ] Counselor credential verification process live; expired credentials block assignments (tested)
+- [ ] Vendor agreements (Supabase/Stripe/Resend/hosting) appropriate for health data
+- [ ] RLS penetration test: one customer cannot read another's messages (automated + manual)
+- [ ] Staff MFA, least-privilege roles, audit log review, incident response runbook
+- [ ] Encryption at rest/in transit, backup restore test, retention/deletion workflows tested
+- [ ] Stripe live-mode approval, refund/cancellation terms approved, tax handling
+- [ ] No ads pixels/session replay on sensitive journeys; analytics aggregate-only (verified)
+- [ ] Accessibility audit (WCAG 2.2 AA) and load/performance budget check (LCP/INP/CLS)
+- [ ] Emergency resources re-verified for US/UK; "not an emergency service" copy everywhere

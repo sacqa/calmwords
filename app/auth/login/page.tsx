@@ -1,0 +1,15 @@
+import Link from "next/link"; import AuthForm from "@/components/AuthForm";
+export const metadata = { title: "Welcome back", robots: { index:false, follow:false } };
+export default function Page() {
+  return <main className="paper grid min-h-screen place-items-center px-4 py-12"><div className="w-full max-w-md">
+    <Link href="/" className="font-heading text-xl font-bold text-deep">CalmWords</Link>
+    <h1 className="mt-4 text-3xl font-extrabold text-deep">Welcome back</h1>
+    <p className="mb-6 mt-2 text-ink/70">Demo adapter is active until Supabase credentials are configured.</p>
+    <AuthForm mode="login" />
+    <p className="mt-5 text-sm text-ink/70">
+      <Link className="font-semibold text-primary" href="/auth/login">Login</Link> · 
+      <Link className="font-semibold text-primary" href="/auth/register">Register</Link> · 
+      <Link className="font-semibold text-primary" href="/auth/forgot-password">Forgot password</Link>
+    </p>
+  </div></main>;
+}
