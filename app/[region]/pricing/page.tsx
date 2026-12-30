@@ -1,0 +1,24 @@
+import { notFound } from "next/navigation"; import Link from "next/link";
+import Header from "@/components/Header"; import Footer from "@/components/Footer"; import JsonLd from "@/components/JsonLd";
+import { isRegion, regionConfig, type Region } from "@/lib/regions"; import { pageMetadata } from "@/lib/seo";
+export function generateStaticParams(){ return [{region:"us"},{region:"uk"}]; }
+async function getRegion(params: Promise<{region:string}>): Promise<Region> {
+  const { region } = await params; if (!isRegion(region)) notFound(); return region;
+}
+
+import { PricingTable, RegionNote } from "@/components/Cards";
+export async function generateMetadata({params}:{params:Promise<{region:string}>}){
+  const region=await getRegion(params); const c=regionConfig[region];
+  return pageMetadata(region,"/pricing",`Pricing — Text ${c.counseling} in ${c.currency}`,
+    `Transparent ${c.currency} plans for private text ${c.counseling}. Pause or cancel any time.`);
+}
+export default async function Page({params}:{params:Promise<{region:string}>}){
+  const region=await getRegion(params); const c=regionConfig[region];
+  return <><Header region={region}/><main id="main" className="mx-auto max-w-6xl px-4 py-14">
+    <h1 className="text-4xl font-extrabold text-deep">Pricing, without the maze</h1>
+    <p className="mt-3 max-w-2xl text-lg text-ink/75">Plans are priced by reply rhythm, not by counting your words. Eligibility is checked before payment; no eligible {c.counselor} means no charge.</p>
+    <div className="mt-6"><RegionNote region={region}/></div>
+    <div className="mt-8"><PricingTable region={region}/></div>
+    <p className="mt-6 text-sm text-ink/65">Sample configurable prices. Stripe test mode until merchant, clinical and legal approvals are complete. *Live text sessions behind a feature flag, only where staffed.</p>
+  </main><Footer region={region}/></>;
+}
