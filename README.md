@@ -1,26 +1,57 @@
-# CalmWords — Preview
+# CalmWords
 
-This is the complete code of the interactive CalmWords **preview** you reviewed.
-It is a single self-contained file: `index.html` (HTML + CSS + JavaScript in one file, no build step).
+Private, asynchronous text counseling for adults (18+) in the United States and United Kingdom.
+"A quiet room, in writing": write any time, receive thoughtful replies in your counselor's published
+working hours. Not an emergency service; messages are not continuously monitored.
 
-## What this is / is not
+Original brand, design and copy. A public reference site was used only to understand the business
+model — no branding, text, images or code were copied.
 
-- ✅ Public homepage, US/UK toggle (spelling, prices, emergency resources), matching questionnaire, counselor profiles, pricing, demo checkout, demo messaging dashboard, quiet mode.
-- ❌ Not the production SaaS yet: no real accounts/login, no Stripe payments, no Supabase database, no real counselor messaging, no clinical service. All counselors and data are demo data. Do not take real customers or payments on this preview.
+## Stack
+Next.js (App Router) · TypeScript strict · React · Tailwind CSS · lucide-react · Zod ·
+React Hook Form · Supabase (auth/realtime/private storage) · Stripe Checkout/Billing ·
+Resend · Vitest.
 
-## Deploy on Hostinger (fastest)
+## Run locally (demo mode, no credentials needed)
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # Vitest unit tests
+npm run typecheck
+npm run build
+npm start          # production server
+```
+With no environment variables the app runs on clearly labelled demo adapters: demo counselors,
+demo checkout (no payment), demo messaging replies, local demo sign-in (choose customer /
+counselor / admin on the login page).
 
-1. hPanel → Websites → your domain → File Manager.
-2. Open `public_html`.
-3. Upload `index.html` from this package (replace any existing `index.html` / delete `default.php` if present).
-4. Visit your domain — the preview is live. Enable free SSL in hPanel → Security → SSL if not already on.
+## Configure real integrations
+Copy `.env.example` to `.env.local` and fill in:
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+  (server-only). Apply `supabase/migrations/0001_init.sql`, then `supabase/seed.sql`.
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
+  (test mode first). Point a Stripe webhook at `/api/webhooks/stripe`.
+- `RESEND_API_KEY`, `EMAIL_FROM` for generic transactional email (never clinical content).
+- `NEXT_PUBLIC_SITE_URL` for canonical/hreflang/sitemap URLs.
 
-## Upload to GitHub, then deploy to Hostinger
+## Deploy
+This is a Node.js app (not static hosting):
+- **Hostinger:** use a plan with Node.js support (hPanel → Websites → Node.js), connect the
+  GitHub repo `sacqa/calmwords`, build command `npm run build`, start command `npm start`,
+  set the environment variables above, and point the domain at the app. Shared plans without
+  Node.js can only serve the earlier single-file preview, not this codebase.
+- **Any Node host / VPS:** `npm ci && npm run build && npm start` behind HTTPS.
 
-1. On GitHub, create a new repository, e.g. `calmwords`.
-2. Upload `index.html` and this `README.md` to the repo root (Add file → Upload files), commit to `main`.
-3. In Hostinger hPanel → Websites → your domain → Advanced → GIT: connect the repository, branch `main`, install path `public_html`, then Deploy. Future pushes can be redeployed from there (or enable auto-deployment if your plan offers it).
+## What is real vs demo vs gated
+See `docs/production-readiness.md`. In short: full UI/routes/matching/API code is here;
+payments, auth, database and email activate with credentials; clinical service must stay
+disabled until credential verification, legal/clinical review, vendor agreements and safety
+procedures are approved. No testimonials, ratings or compliance claims are made anywhere.
 
-## Next phase (production build)
-
-The full platform from your prompt — Next.js + TypeScript, Supabase auth/database/realtime, Stripe subscriptions, customer/counselor/admin dashboards, regional /us/ and /uk/ SEO — is a separate codebase that needs its own repository, environment variables, and qualified legal/clinical review before launch.
+## Docs
+- `docs/api.md` — API routes
+- `docs/database.md` — schema diagram (Mermaid)
+- `docs/keyword-mapping.md` — keyword-to-page mapping (hypotheses, no invented volumes)
+- `docs/seo-calendar-90-days.md` — 90-day content calendar
+- `docs/security-launch-checklist.md` — security/privacy/clinical launch checklist
+- `docs/production-readiness.md` — honest status report
