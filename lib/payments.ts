@@ -6,16 +6,16 @@
  * Records plan/region/amount only — never health, intake or message data.
  */
 import { createClient } from "@supabase/supabase-js";
-import { demoStore, type PaymentRecord } from "./store";
+import { runtimeStore, type PaymentRecord } from "./store";
 
 export type { PaymentRecord };
 
 export async function recordPayment(rec: Omit<PaymentRecord, "createdAt">): Promise<{ record: PaymentRecord; duplicate: boolean; persistedTo: "supabase" | "memory" }> {
-  const existing = demoStore.payments.find(p => p.orderId === rec.orderId);
+  const existing = runtimeStore.payments.find(p => p.orderId === rec.orderId);
   if (existing) return { record: existing, duplicate: true, persistedTo: "memory" };
   const record: PaymentRecord = { ...rec, createdAt: new Date().toISOString() };
-  demoStore.payments.push(record);
-  demoStore.processedOrders.add(rec.orderId);
+  runtimeStore.payments.push(record);
+  runtimeStore.processedOrders.add(rec.orderId);
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -38,5 +38,5 @@ export async function recordPayment(rec: Omit<PaymentRecord, "createdAt">): Prom
   return { record, duplicate: false, persistedTo: "memory" };
 }
 export function findPayment(orderId: string): PaymentRecord | undefined {
-  return demoStore.payments.find(p => p.orderId === orderId);
+  return runtimeStore.payments.find(p => p.orderId === orderId);
 }

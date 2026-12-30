@@ -1,6 +1,6 @@
 # Database
 PostgreSQL via Supabase. Migration: `supabase/migrations/0001_init.sql` (42 tables, indexes,
-constraints, RLS enabled on every table). Seed: `supabase/seed.sql` (synthetic demo data only).
+constraints, RLS enabled on every table). Seed: `supabase/seed.sql` (live reference data only — roles, plans, prices, specialties, settings; no people).
 
 ```mermaid
 erDiagram

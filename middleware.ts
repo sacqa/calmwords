@@ -1,16 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
-export function middleware(req: NextRequest) {
+import { SESSION_COOKIE, sessionSecret, verifySession } from "@/lib/session";
+
+/**
+ * Dashboard guard. The session cookie is issued by /api/auth/session only
+ * after server-side verification of the Supabase token, and is HMAC-signed:
+ * editing the role inside it invalidates the signature.
+ */
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (!pathname.startsWith("/dashboard")) return NextResponse.next();
-  const session = req.cookies.get("calmwords_session")?.value;
+  const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value, sessionSecret());
   if (!session) {
     const url = req.nextUrl.clone(); url.pathname = "/auth/login";
     url.searchParams.set("next", pathname); return NextResponse.redirect(url);
   }
-  const role = session.split(":")[0];
-  if (pathname.startsWith("/dashboard/admin") && role !== "admin")
+  if (pathname.startsWith("/dashboard/admin") && session.role !== "admin")
     return NextResponse.redirect(new URL("/dashboard", req.url));
-  if (pathname.startsWith("/dashboard/counselor") && role !== "counselor" && role !== "admin")
+  if (pathname.startsWith("/dashboard/counselor") && session.role !== "counselor" && session.role !== "admin")
     return NextResponse.redirect(new URL("/dashboard", req.url));
   return NextResponse.next();
 }

@@ -14,10 +14,10 @@ export const emailTemplates = {
   support: { subject: "Support update", body: "There is an update on your support request. Sign in to view it." }
 } as const;
 export async function sendEmail(to: string, template: keyof typeof emailTemplates) {
-  if (!hasResend()) return { demo: true, template, to };
+  if (!hasResend()) return { sent: false, template, to };
   const resend = new Resend(process.env.RESEND_API_KEY);
   const t = emailTemplates[template];
   const { data, error } = await resend.emails.send({ from: process.env.EMAIL_FROM || "CalmWords <hello@example.com>", to, subject: t.subject, text: t.body });
   if (error) throw new Error(error.message);
-  return { demo: false, id: data?.id };
+  return { sent: true, id: data?.id };
 }

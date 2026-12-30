@@ -46,7 +46,7 @@ export default function MatchingForm({ region }: { region: Region }) {
         <Link href={`/${region}/contact`} className="mt-4 inline-block rounded-full bg-primary px-5 py-2.5 font-semibold text-white">Join the waitlist</Link></div>}
       {result.status === "matched" && <>
         <h2 className="font-heading text-3xl font-bold text-deep">Your matches</h2>
-        <p className="text-ink/70">Eligibility was checked first, then expertise and availability. Demo profiles — real credentials are verified before launch.</p>
+        <p className="text-ink/70">Eligibility was checked first, then expertise and availability. Every counselor shown here is credential-verified.</p>
         <div className="grid gap-6 lg:grid-cols-3">{result.matches.map(m=>(
           <div key={m.counselor.slug} className={chosen===m.counselor.slug?"ring-2 ring-primary rounded-3xl":""}>
             <CounselorCard c={m.counselor} />

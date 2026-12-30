@@ -1,7 +1,7 @@
 import Link from "next/link"; import { notFound } from "next/navigation";
 import { Clock, Feather, Lock, MessageSquareText, Scale, VideoOff } from "lucide-react";
 import Header from "@/components/Header"; import Footer from "@/components/Footer"; import JsonLd from "@/components/JsonLd";
-import { CounselorCard, PricingTable, FaqList } from "@/components/Cards";
+import { CounselorCard, CounselorWaitlist, PricingTable, FaqList } from "@/components/Cards";
 import { counselors, concerns, articles } from "@/lib/data";
 import { isRegion, regionConfig } from "@/lib/regions"; import { pageMetadata } from "@/lib/seo"; import { config } from "@/lib/config";
 export function generateStaticParams(){ return [{region:"us"},{region:"uk"}]; }
@@ -78,8 +78,10 @@ export default async function RegionHome({ params }: { params: Promise<{region:s
       </section>
       <section className="mx-auto max-w-6xl px-4 py-12">
         <h2 className="text-3xl font-extrabold text-deep">Meet the {c.counselors}</h2>
-        <p className="mt-2 text-ink/70">Demo profiles for this preview. Live profiles will show a verification passport: credentials checked, eligible locations, languages, approach and reply window.</p>
-        <div className="mt-6 grid gap-6 md:grid-cols-3">{local.map(x=><CounselorCard key={x.slug} c={x} />)}</div>
+        <p className="mt-2 text-ink/70">Every profile carries a verification passport: credentials checked, eligible locations, languages, approach and reply window.</p>
+        {local.length
+          ? <div className="mt-6 grid gap-6 md:grid-cols-3">{local.map(x=><CounselorCard key={x.slug} c={x} />)}</div>
+          : <div className="mt-6"><CounselorWaitlist region={region} /></div>}
       </section>
       <section className="mx-auto max-w-6xl px-4 py-12">
         <h2 className="text-3xl font-extrabold text-deep">Text vs video {c.counseling}</h2>
@@ -98,7 +100,7 @@ export default async function RegionHome({ params }: { params: Promise<{region:s
         <h2 className="text-3xl font-extrabold text-deep">Pricing in {c.currency}</h2>
         <p className="mt-2 text-ink/70">Priced by reply rhythm, not by counting your words. Pause or cancel any time.</p>
         <div className="mt-6"><PricingTable region={region} /></div>
-        <p className="mt-3 text-xs text-ink/55">* Live text sessions are behind a feature flag and only where staffed. Sample prices, configurable by admin.</p>
+        <p className="mt-3 text-xs text-ink/55">* Live text sessions are behind a feature flag and only where staffed. Prices are shown before checkout and only charged once a verified match exists.</p>
       </section>
       <section className="mx-auto max-w-4xl px-4 py-12">
         <h2 className="text-3xl font-extrabold text-deep">Frequently asked questions</h2>

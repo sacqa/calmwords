@@ -6,7 +6,7 @@ export function CounselorCard({ c }: { c: Counselor }) {
     <article className="rounded-3xl border border-deep/10 bg-white p-6 shadow-soft">
       <div className="flex items-start gap-4">
         <div aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-mint font-heading text-lg font-bold text-deep">{c.name.split(" ").map(x=>x[0]).join("")}</div>
-        <div><h3 className="font-heading text-lg font-bold text-deep">{c.name} <span className="ml-1 rounded-full bg-peach px-2 py-0.5 text-xs font-semibold text-deep">Demo profile</span></h3>
+        <div><h3 className="font-heading text-lg font-bold text-deep">{c.name}</h3>
         <p className="text-sm text-ink/70">{c.title}</p></div>
       </div>
       <ul className="mt-4 space-y-2 text-sm text-ink/80">
@@ -46,4 +46,16 @@ export function FaqList() {
 export function RegionNote({ region }: { region: Region }) {
   const c = regionConfig[region];
   return <p className="rounded-2xl bg-mint p-4 text-sm text-deep">Showing {c.country} pricing in {c.currency}, {c.counselor} eligibility and crisis resources for your region.</p>;
+}
+
+export function CounselorWaitlist({ region }: { region: Region }) {
+  const c = regionConfig[region];
+  return <section className="rounded-3xl bg-mint p-6">
+    <h2 className="font-heading text-2xl font-bold text-deep">Verified {c.counselors} are being onboarded</h2>
+    <p className="mt-2 text-ink/80">We only list {c.counselors} whose identity, credentials and eligible
+    locations have been checked. Onboarding is still in progress, so there is nobody to match you with
+    yet — and nobody is charged while that is true. Join the waitlist and we will email you when
+    matching opens in the {c.country}.</p>
+    <Link href={`/${region}/contact`} className="mt-4 inline-block rounded-full bg-primary px-6 py-3 font-semibold text-white">Join the waitlist</Link>
+  </section>;
 }

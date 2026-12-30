@@ -21,7 +21,7 @@ export default function Footer({ region }: { region: Region }) {
           </nav>
         ))}
       </div>
-      <p className="border-t border-white/10 py-4 text-center text-xs text-mint/70">CalmWords preview build — demo data only, no clinical service is being provided. Legal and clinical copy is draft pending qualified review.</p>
+      <p className="border-t border-white/10 py-4 text-center text-xs text-mint/70">CalmWords is onboarding verified counselors; matching opens once they are approved, and nobody is charged before then. Legal and clinical copy is draft pending qualified review.</p>
     </footer>
   );
 }

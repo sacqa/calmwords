@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyWebhookSignature, parseCustomId, expectedAmount, isPayPalConfigured } from "@/lib/paypal";
 import { recordPayment } from "@/lib/payments";
-import { demoStore } from "@/lib/store";
+import { runtimeStore } from "@/lib/store";
 
 export async function POST(req: Request) {
   const event = await req.json().catch(() => null) as Record<string, unknown> | null;
@@ -15,9 +15,9 @@ export async function POST(req: Request) {
   if (!verified) return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
 
   // Idempotency: production equivalent is the webhook_events unique constraint.
-  if (demoStore.webhookEvents.has(event.id))
+  if (runtimeStore.webhookEvents.has(event.id))
     return NextResponse.json({ received: true, duplicate: true });
-  demoStore.webhookEvents.add(event.id);
+  runtimeStore.webhookEvents.add(event.id);
 
   if (event.event_type === "PAYMENT.CAPTURE.COMPLETED") {
     const resource = (event.resource || {}) as Record<string, unknown>;

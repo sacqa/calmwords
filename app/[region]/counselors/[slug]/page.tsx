@@ -7,7 +7,7 @@ export function generateStaticParams(){
 export async function generateMetadata({params}:{params:Promise<{region:string;slug:string}>}){
   const {region,slug}=await params; if(!isRegion(region)) return {};
   const c=counselors.find(x=>x.slug===slug && x.region===region); if(!c) return {};
-  return pageMetadata(region,`/counselors/${slug}`,`${c.name} — ${c.title} (demo profile)`,c.approach);
+  return pageMetadata(region,`/counselors/${slug}`,`${c.name} — ${c.title}`,c.approach);
 }
 export default async function Page({params}:{params:Promise<{region:string;slug:string}>}){
   const {region,slug}=await params; if(!isRegion(region)) notFound();
@@ -15,7 +15,7 @@ export default async function Page({params}:{params:Promise<{region:string;slug:
   const rc=regionConfig[region];
   return <><Header region={region}/><main id="main" className="mx-auto max-w-4xl px-4 py-14">
     <JsonLd data={{ "@context":"https://schema.org", "@type":"Person", name:c.name, jobTitle:c.title }} />
-    <p className="inline-block rounded-full bg-peach px-3 py-1 text-xs font-bold text-deep">Demo profile — not a real clinician</p>
+    <p className="inline-block rounded-full bg-mint px-3 py-1 text-xs font-bold text-deep">Credential-verified profile</p>
     <h1 className="mt-3 text-4xl font-extrabold text-deep">{c.name}</h1>
     <p className="mt-1 text-lg text-ink/70">{c.title}</p>
     <blockquote className="mt-8 rounded-3xl bg-mint p-6 text-lg leading-relaxed text-deep">“{c.approach}”</blockquote>

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   buildOrderPayload, buildCustomId, parseCustomId, expectedAmount,
   paypalBaseUrl, paypalEnv, isPayPalConfigured
@@ -49,19 +49,5 @@ describe("PayPal environment + configuration", () => {
     expect(isPayPalConfigured({} as Record<string, string | undefined>)).toBe(false);
     expect(isPayPalConfigured({ PAYPAL_CLIENT_ID: "x" } as Record<string, string | undefined>)).toBe(false);
     expect(isPayPalConfigured({ PAYPAL_CLIENT_ID: "x", PAYPAL_CLIENT_SECRET: "y" } as Record<string, string | undefined>)).toBe(true);
-  });
-});
-
-describe("demo mode default", () => {
-  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
-  it("is OFF when NEXT_PUBLIC_DEMO_MODE is unset or false", async () => {
-    vi.resetModules(); vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "");
-    expect((await import("@/lib/config")).config.demoMode).toBe(false);
-    vi.resetModules(); vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
-    expect((await import("@/lib/config")).config.demoMode).toBe(false);
-  });
-  it("is ON only when explicitly true", async () => {
-    vi.resetModules(); vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
-    expect((await import("@/lib/config")).config.demoMode).toBe(true);
   });
 });

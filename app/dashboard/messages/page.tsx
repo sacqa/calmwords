@@ -1,7 +1,7 @@
-import DashboardShell from "@/components/DashboardShell"; import ChatDemo from "@/components/ChatDemo";
+import DashboardShell from "@/components/DashboardShell"; import MessagesPanel from "@/components/MessagesPanel";
 export const metadata = { title:"Private messages", robots:{index:false,follow:false} };
 export default function Page(){
   return <DashboardShell role="customer" title="Private messages">
-    <ChatDemo counselorName="Eleanor H. (demo)" />
+    <MessagesPanel />
   </DashboardShell>;
 }

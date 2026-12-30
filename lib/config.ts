@@ -1,7 +1,5 @@
 export const config = {
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
-  // Demo system is OFF by default. It only runs when explicitly enabled.
-  demoMode: process.env.NEXT_PUBLIC_DEMO_MODE === "true",
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || "",
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
   liveTextSessions: process.env.NEXT_PUBLIC_LIVE_TEXT_SESSIONS === "true"

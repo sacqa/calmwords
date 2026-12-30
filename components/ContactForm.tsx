@@ -5,7 +5,7 @@ export default function ContactForm() {
     useForm<{name:string;email:string;topic:string;message:string}>();
   async function onSubmit(v:object){
     const res=await fetch("/api/contact",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(v)});
-    const d=await res.json(); setMsg(res.ok?`Thank you — support ticket ${d.ticketId} created (demo). We reply by email.`:(d.error||"Could not send. Please retry."));
+    const d=await res.json(); setMsg(res.ok?`Thank you — your message was received (reference ${d.ticketId}). We reply by email.`:(d.error||"Could not send. Please retry."));
     if(res.ok) reset();
   }
   const input="mt-1 w-full rounded-2xl border border-deep/25 p-3";

@@ -1,4 +1,5 @@
--- Synthetic demo seed only. No real people, credentials or clinical data.
+-- Live reference data only: roles, plans, prices, specialties, settings.
+-- No people, credentials or clinical data are seeded.
 insert into roles (name) values
  ('super_admin'),('operations_admin'),('clinical_supervisor'),('counselor'),
  ('content_editor'),('customer_support'),('customer')
@@ -17,5 +18,5 @@ insert into specialties (name) values
  ('Low self-esteem'),('Grief and loss'),('Life transitions'),('Burnout'),('Social anxiety')
 on conflict (name) do nothing;
 insert into site_settings (key,value) values
- ('demo_mode','true'::jsonb),('live_text_sessions','false'::jsonb)
+ ('live_text_sessions','false'::jsonb),('matching_open','false'::jsonb)
 on conflict (key) do nothing;

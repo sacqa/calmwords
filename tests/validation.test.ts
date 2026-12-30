@@ -10,9 +10,9 @@ describe("validation", () => {
       language:"English", concerns:[], consent:true }).success).toBe(false);
   });
   it("message bounds", () => {
-    expect(messageSchema.safeParse({conversationId:"demo",body:"hello"}).success).toBe(true);
-    expect(messageSchema.safeParse({conversationId:"demo",body:"  "}).success).toBe(false);
-    expect(messageSchema.safeParse({conversationId:"demo",body:"x".repeat(8001)}).success).toBe(false);
+    expect(messageSchema.safeParse({conversationId:"00000000-0000-0000-0000-000000000001",body:"hello"}).success).toBe(true);
+    expect(messageSchema.safeParse({conversationId:"00000000-0000-0000-0000-000000000001",body:"  "}).success).toBe(false);
+    expect(messageSchema.safeParse({conversationId:"00000000-0000-0000-0000-000000000001",body:"x".repeat(8001)}).success).toBe(false);
   });
   it("checkout only allows known plans", () => {
     expect(checkoutSchema.safeParse({region:"uk",planId:"standard"}).success).toBe(true);

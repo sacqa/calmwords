@@ -21,10 +21,12 @@ npm run typecheck
 npm run build
 npm start          # production server
 ```
-The demo system is **off by default**. Without credentials the site is honest about it:
+There is no sample-data mode. Without credentials the site is honest about it:
 PayPal checkout returns "PayPal is not configured yet" (no fake payment), accounts show
-"Accounts are not open yet", and messaging is closed rather than auto-replying.
-For a local preview with labelled demo data only, set `NEXT_PUBLIC_DEMO_MODE=true`.
+"Accounts are not open yet", messaging is closed rather than auto-replying, matching
+returns a waitlist, and dashboards show real rows or honest empty states. Checkout also
+refuses payment (409) while no verified counselor can be matched — nobody is charged
+for a counselor who does not exist.
 
 ## PayPal setup (primary payment merchant)
 1. Go to **developer.paypal.com** → Apps & Credentials. Create an app under **Sandbox**
@@ -36,10 +38,11 @@ For a local preview with labelled demo data only, set `NEXT_PUBLIC_DEMO_MODE=tru
    - `NEXT_PUBLIC_PAYPAL_CLIENT_ID` = same client id
    - `PAYPAL_ENV=sandbox` for testing, `PAYPAL_ENV=live` only with live credentials
    - `NEXT_PUBLIC_SITE_URL=https://proven-linen-wren-53.hostingersite.com`
-   - `NEXT_PUBLIC_DEMO_MODE=false`
-3. Test: open `/us/get-started`, complete matching, choose a counselor + plan,
+3. Test (once a verified counselor is onboarded and matching can return them):
+   open `/us/get-started`, complete matching, choose a counselor + plan,
    **Pay with PayPal**, approve with a PayPal sandbox buyer account, and confirm you
-   land on `/checkout/success` with "Payment confirmed". Amounts are computed
+   land on `/checkout/success` with "Payment confirmed". Until then checkout
+   honestly returns 409 and takes no payment. Amounts are computed
    server-side (US $39/$129/$199, UK £29/£99/£159); only plan + region are sent to PayPal.
 4. Webhook: in the same PayPal app, add a webhook for event
    `PAYMENT.CAPTURE.COMPLETED` pointing to
@@ -49,13 +52,35 @@ For a local preview with labelled demo data only, set `NEXT_PUBLIC_DEMO_MODE=tru
    credential values with the live ones, set `PAYPAL_ENV=live`, add the live webhook
    (same URL) and its id, redeploy, and make one small real purchase to verify.
 
+## Supabase + admin dashboard access
+1. Create a project at **supabase.com**. In the SQL editor run, in order:
+   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_paypal.sql`,
+   then `supabase/seed.sql` (roles, plans, prices — no people are seeded).
+2. In Hostinger environment variables (then redeploy) set:
+   - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+     (Supabase → Project Settings → API)
+   - `SUPABASE_SERVICE_ROLE_KEY` (same page; server-only, never commit it)
+   - `ADMIN_EMAILS` = your email address (comma-separated for more admins)
+   - `SESSION_SECRET` = any long random string you generate yourself
+     (optional if `SUPABASE_SERVICE_ROLE_KEY` is set — it is used as fallback)
+3. Open the site, go to `/auth/register`, and create your account with the
+   **same email** you put in `ADMIN_EMAILS`. Confirm the email if Supabase
+   asks, then sign in at `/auth/login`.
+4. You land on **`/dashboard/admin`** automatically: the server verifies your
+   Supabase token, sees your email in `ADMIN_EMAILS`, and issues a signed
+   session cookie. Counselors (database role `counselor`) land on
+   `/dashboard/counselor`; everyone else on `/dashboard`.
+   Alternative to the allowlist: insert a `user_roles` row granting your
+   profile the `super_admin` or `operations_admin` role.
+5. Until Supabase is configured, accounts honestly show "not open yet" and
+   `/dashboard/admin` redirects to the login page. There is no back-door
+   login and no shared admin password.
+
 ## Configure other integrations
 Copy `.env.example` to `.env.local` and fill in:
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
-  (server-only). Apply `supabase/migrations/0001_init.sql`, then
-  `supabase/migrations/0002_paypal.sql`, then `supabase/seed.sql`.
-  Until Supabase is configured, accounts honestly show "not open yet".
 - `RESEND_API_KEY`, `EMAIL_FROM` for generic transactional email (never clinical content).
+  The contact form stores tickets in Supabase, or emails them via Resend; with
+  neither connected it returns an honest 503.
 - Stripe keys are optional (alternative merchant); PayPal is primary.
 - `NEXT_PUBLIC_SITE_URL` for canonical/hreflang/sitemap URLs and PayPal return URLs.
 
@@ -63,15 +88,15 @@ Copy `.env.example` to `.env.local` and fill in:
 This is a Node.js app (not static hosting):
 - **Hostinger:** use a plan with Node.js support (hPanel → Websites → Node.js), connect the
   GitHub repo `sacqa/calmwords`, build command `npm run build`, start command `npm start`,
-  set the environment variables above, and point the domain at the app. Shared plans without
-  Node.js can only serve the earlier single-file preview, not this codebase.
+  set the environment variables above, and point the domain at the app. Shared plans without Node.js cannot run this codebase.
 - **Any Node host / VPS:** `npm ci && npm run build && npm start` behind HTTPS.
 
 ## Go-live checklist (read before taking real payments)
 See `docs/production-readiness.md` and `docs/security-launch-checklist.md`. In short:
 - [ ] PayPal sandbox purchase verified end to end, then live credentials + webhook set
-- [ ] Real, credential-verified counselors onboarded — the profiles in `lib/data.ts`
-      are labelled demo profiles and must be replaced, never presented as real clinicians
+- [ ] Real, credential-verified counselors onboarded — the counselor pool is empty
+      on purpose, matching waitlists and checkout refuses payment until verified
+      counselors exist in the database and are approved
 - [ ] Supabase project live (migrations applied, RLS checked) so accounts, messaging
       and payment records persist; until then messaging/accounts stay closed
 - [ ] Legal/clinical review of privacy, terms, confidentiality limits, crisis and
