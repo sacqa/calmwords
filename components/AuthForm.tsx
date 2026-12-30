@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react"; import { useRouter } from "next/navigation"; import { useForm } from "react-hook-form";
-import { signIn, signUp, resetPassword, ACCOUNTS_NOT_OPEN } from "@/lib/auth";
-import { hasSupabase } from "@/lib/config";
+import { signIn, signUp, resetPassword } from "@/lib/auth";
 export default function AuthForm({ mode }: { mode: "login"|"register"|"forgot" }) {
-  const router = useRouter(); const [msg, setMsg] = useState("");
+  const router = useRouter(); const [msg, setMsg] = useState(""); const [isError, setIsError] = useState(false);
   const { register, handleSubmit, formState:{ errors, isSubmitting } } = useForm<{email:string;password:string}>();
   async function onSubmit(v:{email:string;password:string}) {
+    setMsg(""); setIsError(false);
     try {
       if (mode==="forgot") { await resetPassword(v.email); setMsg("Reset link sent — check your email."); return; }
       if (mode==="register") {
@@ -15,28 +15,21 @@ export default function AuthForm({ mode }: { mode: "login"|"register"|"forgot" }
       }
       const r = await signIn(v.email, v.password);
       router.push(r.redirect);
-    } catch (e) { setMsg(e instanceof Error ? e.message : "Something went wrong. Please try again."); }
+    } catch (e) { setIsError(true); setMsg(e instanceof Error ? e.message : "Something went wrong. Please try again."); }
   }
-  if (!hasSupabase()) return (
-    <div className="glass-strong rounded-3xl p-5 sm:p-6" role="status">
-      <h2 className="font-heading text-xl font-bold text-deep">Accounts are not open yet</h2>
-      <p className="mt-2 text-ink/75">{ACCOUNTS_NOT_OPEN} You can still read about how CalmWords works,
-      see pricing, and check counselor eligibility — no account or payment is needed for that.</p>
-    </div>
-  );
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 glass-strong rounded-3xl p-5 sm:p-6">
       <div><label htmlFor="email" className="font-semibold">Email</label>
         <input id="email" type="email" autoComplete="email" className="mt-1 w-full glass-input rounded-2xl px-4 py-3"
-          {...register("email",{required:"Email is required"})} />
+          {...register("email",{required:"Email is required",pattern:{value:/^[^\s@]+@[^\s@]+\.[^\s@]+$/,message:"Enter a valid email address"}})} />
         {errors.email && <p className="text-sm text-red-700">{errors.email.message}</p>}</div>
       {mode!=="forgot" && <div><label htmlFor="password" className="font-semibold">Password</label>
         <input id="password" type="password" autoComplete={mode==="register"?"new-password":"current-password"}
           className="mt-1 w-full glass-input rounded-2xl px-4 py-3" {...register("password",{required:"Password is required",minLength:{value:8,message:"At least 8 characters"}})} />
         {errors.password && <p className="text-sm text-red-700">{errors.password.message}</p>}</div>}
       <button disabled={isSubmitting} className="w-full btn-primary rounded-full py-3 font-semibold disabled:opacity-50">
-        {mode==="login"?"Sign in":mode==="register"?"Create account":"Send reset link"}</button>
-      {msg && <p role="status" className="glass-mint rounded-2xl p-3 text-sm">{msg}</p>}
+        {isSubmitting?"Please wait…":mode==="login"?"Sign in":mode==="register"?"Create account":"Send reset link"}</button>
+      {msg && <p role={isError?"alert":"status"} className={`rounded-2xl p-3 text-sm ${isError?"bg-red-50 text-red-800":"glass-mint"}`}>{msg}</p>}
     </form>
   );
 }

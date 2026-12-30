@@ -10,3 +10,7 @@ export const messageSchema = z.object({ conversationId: z.string().min(1).max(10
 export const contactSchema = z.object({ name: z.string().min(1).max(120), email: z.string().email(), topic: z.string().min(1).max(120), message: z.string().min(1).max(4000) });
 export const checkoutSchema = z.object({ region: z.enum(["us","uk"]), planId: z.enum(["starter","standard","premium"]), counselorSlug: z.string().max(100).optional() });
 export const paypalCaptureSchema = z.object({ orderId: z.string().min(5).max(64) });
+export const credentialsSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address").max(254),
+  password: z.string().min(8, "Password must be at least 8 characters").max(200)
+});

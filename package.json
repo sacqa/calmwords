@@ -38,6 +38,7 @@
     "node": ">=20"
   },
   "overrides": {
-    "postcss": "$postcss"
+    "postcss": "$postcss",
+    "postal-mime": "^4.2.1"
   }
 }

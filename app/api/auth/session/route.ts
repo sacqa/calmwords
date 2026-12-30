@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { anonClient, serviceClient, supabaseConfigured } from "@/lib/supabase-server";
-import { parseAdminEmails, resolveRole, dashboardPath } from "@/lib/roles";
-import { SESSION_COOKIE, sessionSecret, signSession } from "@/lib/session";
+import { adminEmailsFromEnv, resolveRole, dashboardPath } from "@/lib/roles";
+import { clearSessionCookie, setSessionCookie } from "@/lib/issue-session";
 
 /**
  * Exchange a Supabase access token for the signed dashboard session cookie.
@@ -11,13 +11,7 @@ import { SESSION_COOKIE, sessionSecret, signSession } from "@/lib/session";
 export async function POST(req: Request) {
   if (!supabaseConfigured()) {
     return NextResponse.json(
-      { error: "Accounts are not open yet. Registration opens once verified counselors are onboarded." },
-      { status: 503 });
-  }
-  const secret = sessionSecret();
-  if (!secret) {
-    return NextResponse.json(
-      { error: "Sign-in is not fully configured on the server yet (SESSION_SECRET or SUPABASE_SERVICE_ROLE_KEY missing)." },
+      { error: "Supabase sign-in is not configured; use the built-in login instead." },
       { status: 503 });
   }
   const body = await req.json().catch(() => null) as { accessToken?: string } | null;
@@ -46,20 +40,14 @@ export async function POST(req: Request) {
       .filter((n): n is string => Boolean(n));
   }
 
-  const role = resolveRole(user.email, dbRoles, parseAdminEmails(process.env.ADMIN_EMAILS));
-  const token = await signSession(
-    { sub: user.id, email: user.email, role, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 },
-    secret);
+  const role = resolveRole(user.email, dbRoles, adminEmailsFromEnv());
   const res = NextResponse.json({ ok: true, role, redirect: dashboardPath(role) });
-  res.cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true, sameSite: "lax", path: "/",
-    maxAge: 60 * 60 * 24 * 7, secure: process.env.NODE_ENV === "production"
-  });
+  await setSessionCookie(res, { id: user.id, email: user.email, role });
   return res;
 }
 
 export async function DELETE() {
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(SESSION_COOKIE, "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
+  clearSessionCookie(res);
   return res;
 }
