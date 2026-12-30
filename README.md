@@ -60,12 +60,14 @@ for a counselor who does not exist.
    - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
      (Supabase → Project Settings → API)
    - `SUPABASE_SERVICE_ROLE_KEY` (same page; server-only, never commit it)
-   - `ADMIN_EMAILS` = your email address (comma-separated for more admins)
+   - `ADMIN_EMAILS=noonnashpati@gmail.com` (exact value; comma-separate to add more admins)
    - `SESSION_SECRET` = any long random string you generate yourself
      (optional if `SUPABASE_SERVICE_ROLE_KEY` is set — it is used as fallback)
-3. Open the site, go to `/auth/register`, and create your account with the
-   **same email** you put in `ADMIN_EMAILS`. Confirm the email if Supabase
-   asks, then sign in at `/auth/login`.
+3. Open the site, go to `/auth/register`, and create your account with
+   **noonnashpati@gmail.com** and a password you choose yourself (nobody else
+   sets or sees it). Alternatively create that user in the Supabase dashboard
+   under Authentication → Users, with a password you set there. Confirm the
+   email if Supabase asks, then sign in at `/auth/login`.
 4. You land on **`/dashboard/admin`** automatically: the server verifies your
    Supabase token, sees your email in `ADMIN_EMAILS`, and issues a signed
    session cookie. Counselors (database role `counselor`) land on
