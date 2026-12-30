@@ -16,16 +16,16 @@ export default function Page(){
       : "Capacity saved. Clients see your reply window, never your private calendar.");
   }
   return <DashboardShell role="counselor" title="Availability & capacity">
-    <section className="max-w-xl rounded-3xl border border-deep/10 bg-white p-6 shadow-soft">
+    <section className="max-w-xl glass-strong rounded-3xl p-5 sm:p-6">
       <label className="block font-semibold" htmlFor="cap">Client capacity</label>
       <input id="cap" type="number" value={capacity} min={1} max={40}
         onChange={e=>setCapacity(Number(e.target.value))}
-        className="mt-1 w-full rounded-2xl border border-deep/25 p-3" />
+        className="mt-1 w-full glass-input rounded-2xl px-4 py-3" />
       <p className="mt-3 text-sm text-ink/65">Working days, reply windows and holidays are set during
       onboarding verification and shown on your public profile once approved.</p>
       <button onClick={()=>void save()}
-        className="mt-5 rounded-full bg-primary px-6 py-3 font-semibold text-white">Save</button>
-      {msg && <p role="status" className="mt-4 rounded-2xl bg-mint p-3 text-sm">{msg}</p>}
+        className="mt-5 btn-primary rounded-full px-6 py-3 font-semibold">Save</button>
+      {msg && <p role="status" className="mt-4 glass-mint rounded-2xl p-3 text-sm">{msg}</p>}
     </section>
   </DashboardShell>;
 }

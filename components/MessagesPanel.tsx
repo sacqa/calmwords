@@ -63,9 +63,9 @@ export default function MessagesPanel() {
     } finally { setBusy(false); }
   }
 
-  if (state === "loading") return <p className="rounded-3xl bg-mint p-6 text-deep" role="status">Loading your messages…</p>;
+  if (state === "loading") return <p className="glass-mint rounded-3xl p-5 sm:p-6 text-deep" role="status">Loading your messages…</p>;
   if (state === "none") return (
-    <section className="rounded-3xl border border-deep/10 bg-white p-6 shadow-soft">
+    <section className="glass-strong rounded-3xl p-5 sm:p-6">
       <h2 className="text-xl font-bold text-deep">Messaging opens after your plan starts</h2>
       <p className="mt-2 text-ink/75">You do not have an assigned counselor or an open conversation yet.
       Verified counselors are being onboarded — once you are matched and your plan is active, your private
@@ -73,27 +73,27 @@ export default function MessagesPanel() {
       counselor&rsquo;s published working hours.</p>
     </section>);
   return (
-    <section aria-label="Private messages" className="overflow-hidden rounded-3xl border border-deep/10 bg-white shadow-soft">
-      <div className="bg-deep px-5 py-4 text-white">
+    <section aria-label="Private messages" className="glass-strong overflow-hidden rounded-[2rem]">
+      <div className="glass-deep px-5 py-4 text-white">
         <p className="font-heading font-bold">Your counselor</p>
         <p className="text-xs text-mint/80">Write any time · replies in published working hours</p>
       </div>
-      <div className="max-h-[28rem] space-y-3 overflow-y-auto bg-warm p-5" aria-live="polite">
+      <div className="max-h-[28rem] space-y-3 overflow-y-auto p-4 sm:p-5" aria-live="polite">
         {messages.length === 0 && <p className="text-sm text-ink/65">No messages yet. Your first message can be one honest sentence.</p>}
         {messages.map(m => (
-          <div key={m.id} className={`max-w-[85%] rounded-3xl px-4 py-3 ${m.author === "customer" ? "ml-auto bg-primary text-white" : "bg-white text-ink shadow"}`}>
+          <div key={m.id} className={`max-w-[85%] rounded-3xl px-4 py-3 ${m.author === "customer" ? "ml-auto bg-gradient-to-br from-[#2E7D66] to-[#1C5747] text-white shadow-lg shadow-primary/25" : "glass text-ink"}`}>
             <p className="whitespace-pre-wrap">{m.body}</p>
             <p className={`mt-1 text-[11px] ${m.author === "customer" ? "text-mint/80" : "text-ink/50"}`}>
               {new Date(m.createdAt).toLocaleString()} · {m.author === "customer" ? "Delivered" : "Your counselor"}</p>
           </div>))}
         <div ref={endRef} />
       </div>
-      {error && <p role="alert" className="bg-peach/50 px-5 py-2 text-sm">{error}</p>}
-      <form onSubmit={send} className="flex gap-2 border-t border-deep/10 p-4">
+      {error && <p role="alert" className="glass-peach px-5 py-2 text-sm">{error}</p>}
+      <form onSubmit={send} className="flex gap-2 border-t border-white/50 p-3 sm:p-4">
         <label className="sr-only" htmlFor="chat-body">Write a message</label>
         <textarea id="chat-body" value={body} onChange={e => setBody(e.target.value)} rows={2} maxLength={8000}
-          placeholder="Write it here, at your own pace…" className="flex-1 resize-none rounded-2xl border border-deep/20 p-3" />
-        <button disabled={busy || !body.trim()} className="self-end rounded-full bg-primary p-3 text-white disabled:opacity-40" aria-label="Send message"><Send size={18} aria-hidden /></button>
+          placeholder="Write it here, at your own pace…" className="glass-input min-w-0 flex-1 resize-none rounded-3xl px-4 py-3" />
+        <button disabled={busy || !body.trim()} className="btn-primary self-end h-12 w-12 shrink-0 rounded-full p-3 disabled:opacity-40" aria-label="Send message"><Send size={18} aria-hidden /></button>
       </form>
       <p className="px-5 pb-4 text-xs text-ink/60">Only you and your counselor can access this thread; notifications never include message content.</p>
     </section>

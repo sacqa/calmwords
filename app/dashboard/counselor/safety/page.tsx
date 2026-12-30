@@ -1,7 +1,7 @@
 import DashboardShell from "@/components/DashboardShell"; export const metadata = { robots:{index:false,follow:false} };
 export default function Page(){
   return <DashboardShell role="counselor" title="Safety escalation">
-    <section className="max-w-2xl rounded-3xl bg-peach/60 p-6">
+    <section className="max-w-2xl glass-peach rounded-3xl p-5 sm:p-6">
       <h2 className="text-xl font-bold text-deep">Human-led escalation</h2>
       <ol className="mt-3 list-decimal space-y-2 pl-6">
         <li>Respond supportively and share region crisis resources.</li>

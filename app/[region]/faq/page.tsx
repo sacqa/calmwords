@@ -12,10 +12,10 @@ export async function generateMetadata({params}:{params:Promise<{region:string}>
 }
 export default async function Page({params}:{params:Promise<{region:string}>}){
   const region=await getRegion(params);
-  return <><Header region={region}/><main id="main" className="mx-auto max-w-4xl px-4 py-14">
+  return <><Header region={region}/><main id="main" className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
     <JsonLd data={{ "@context":"https://schema.org", "@type":"FAQPage",
       mainEntity: faqs.map(f=>({ "@type":"Question", name:f.q, acceptedAnswer:{ "@type":"Answer", text:f.a } })) }} />
-    <h1 className="text-4xl font-extrabold text-deep">Frequently asked questions</h1>
+    <h1 className="text-[2rem] leading-tight font-extrabold text-deep sm:text-4xl">Frequently asked questions</h1>
     <div className="mt-8"><FaqList/></div>
   </main><Footer region={region}/></>;
 }

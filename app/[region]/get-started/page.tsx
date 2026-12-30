@@ -14,8 +14,8 @@ export async function generateMetadata({params}:{params:Promise<{region:string}>
 }
 export default async function Page({params}:{params:Promise<{region:string}>}){
   const region=await getRegion(params); const c=regionConfig[region];
-  return <><Header region={region}/><main id="main" className="mx-auto max-w-4xl px-4 py-14">
-    <h1 className="text-4xl font-extrabold text-deep">Find your {c.counselor}</h1>
+  return <><Header region={region}/><main id="main" className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
+    <h1 className="text-[2rem] leading-tight font-extrabold text-deep sm:text-4xl">Find your {c.counselor}</h1>
     <p className="mt-3 text-ink/75">A few honest questions. Eligibility first, then expertise and availability. No charge if nobody eligible is available.</p>
     <div className="mt-8"><MatchingForm region={region}/></div>
   </main><Footer region={region}/></>;

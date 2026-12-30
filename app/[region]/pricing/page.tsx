@@ -14,8 +14,8 @@ export async function generateMetadata({params}:{params:Promise<{region:string}>
 }
 export default async function Page({params}:{params:Promise<{region:string}>}){
   const region=await getRegion(params); const c=regionConfig[region];
-  return <><Header region={region}/><main id="main" className="mx-auto max-w-6xl px-4 py-14">
-    <h1 className="text-4xl font-extrabold text-deep">Pricing, without the maze</h1>
+  return <><Header region={region}/><main id="main" className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+    <h1 className="text-[2rem] leading-tight font-extrabold text-deep sm:text-4xl">Pricing, without the maze</h1>
     <p className="mt-3 max-w-2xl text-lg text-ink/75">Plans are priced by reply rhythm, not by counting your words. Eligibility is checked before payment; no eligible {c.counselor} means no charge.</p>
     <div className="mt-6"><RegionNote region={region}/></div>
     <div className="mt-8"><PricingTable region={region}/></div>
