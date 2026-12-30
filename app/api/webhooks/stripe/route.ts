@@ -3,8 +3,7 @@ import { demoStore } from "@/lib/store"; import { hasStripe } from "@/lib/config
 export async function POST(req: Request){
   const payload = await req.text();
   if (!hasStripe() || !process.env.STRIPE_WEBHOOK_SECRET) {
-    return NextResponse.json({ received:true, demo:true,
-      note:"Stripe webhook secret not configured; event acknowledged in demo mode only." });
+    return NextResponse.json({ error:"Stripe webhook is not configured." }, { status:503 });
   }
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
   let event: Stripe.Event;

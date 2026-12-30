@@ -4,7 +4,7 @@ interface Msg { id:string; author:"customer"|"counselor"; body:string; createdAt
 export default function ChatDemo({ counselorName = "your counselor" }: { counselorName?: string }) {
   const [messages, setMessages] = useState<Msg[]>([]); const [body, setBody] = useState(""); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const endRef = useRef<HTMLDivElement>(null);
-  useEffect(()=>{ fetch("/api/messages?conversationId=demo").then(r=>r.json()).then(d=>setMessages(d.messages||[])).catch(()=>setError("Could not load messages.")); },[]);
+  useEffect(()=>{ fetch("/api/messages?conversationId=demo").then(async r=>{ const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||"Could not load messages."); setMessages(d.messages||[]); }).catch(e=>setError(e instanceof Error?e.message:"Could not load messages.")); },[]);
   useEffect(()=>{ endRef.current?.scrollIntoView({ behavior:"smooth" }); },[messages]);
   const unread = messages.filter(m=>m.author==="counselor" && !m.read).length;
   async function send(e: React.FormEvent) {
@@ -14,10 +14,10 @@ export default function ChatDemo({ counselorName = "your counselor" }: { counsel
     try {
       const res = await fetch("/api/messages", { method:"POST", headers:{"Content-Type":"application/json"},
         body: JSON.stringify({ conversationId:"demo", body: optimistic.body }) });
-      if (!res.ok) throw new Error("send failed");
-      const data = await res.json();
+      const data = await res.json().catch(()=>({}));
+      if (!res.ok) throw new Error(data.error || "send failed");
       setMessages(m=>[...m.filter(x=>x.id!==optimistic.id), data.message, ...(data.reply?[data.reply]:[])]);
-    } catch { setError("Message could not be sent. Your text is kept above — please retry."); setBody(optimistic.body); }
+    } catch (e) { setError(e instanceof Error && e.message!=="send failed" ? e.message : "Message could not be sent. Your text is kept above — please retry."); setBody(optimistic.body); }
     finally { setBusy(false); }
   }
   return (

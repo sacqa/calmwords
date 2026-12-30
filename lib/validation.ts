@@ -9,3 +9,4 @@ export const intakeSchema = z.object({
 export const messageSchema = z.object({ conversationId: z.string().min(1).max(100), body: z.string().trim().min(1).max(8000) });
 export const contactSchema = z.object({ name: z.string().min(1).max(120), email: z.string().email(), topic: z.string().min(1).max(120), message: z.string().min(1).max(4000) });
 export const checkoutSchema = z.object({ region: z.enum(["us","uk"]), planId: z.enum(["starter","standard","premium"]), counselorSlug: z.string().max(100).optional() });
+export const paypalCaptureSchema = z.object({ orderId: z.string().min(5).max(64) });

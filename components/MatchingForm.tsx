@@ -13,7 +13,7 @@ export default function MatchingForm({ region }: { region: Region }) {
   const [comm, setComm] = useState("Longer, thoughtful replies"); const [schedule, setSchedule] = useState("Weekdays");
   const [budget, setBudget] = useState("standard"); const [consent, setConsent] = useState(false);
   const [plan, setPlan] = useState("standard"); const [chosen, setChosen] = useState<string>("");
-  const [checkoutMsg, setCheckoutMsg] = useState("");
+  const [checkoutMsg, setCheckoutMsg] = useState(""); const [paying, setPaying] = useState(false);
   const progress = useMemo(()=>Math.round(((step+1)/steps.length)*100),[step]);
   const toggle = (x:string)=>setPicked(p=>p.includes(x)?p.filter(y=>y!==x):[...p,x].slice(0,5));
   async function submit() {
@@ -27,11 +27,15 @@ export default function MatchingForm({ region }: { region: Region }) {
     } catch { setResult(matchCounselors(payload)); }
   }
   async function checkout() {
-    const res = await fetch("/api/checkout", { method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ region, planId: plan, counselorSlug: chosen }) });
-    const data = await res.json();
-    if (data.url) { window.location.href = data.url; return; }
-    setCheckoutMsg(data.message || "Demo checkout complete — no payment was taken.");
+    setPaying(true); setCheckoutMsg("");
+    try {
+      const res = await fetch("/api/paypal/create-order", { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ region, planId: plan, counselorSlug: chosen }) });
+      const data = await res.json().catch(()=>({}));
+      if (res.ok && data.approveUrl) { window.location.href = data.approveUrl; return; }
+      setCheckoutMsg(data.error || "PayPal checkout could not start. No payment was taken.");
+    } catch { setCheckoutMsg("PayPal checkout could not start. No payment was taken."); }
+    finally { setPaying(false); }
   }
   if (result) return (
     <div className="space-y-6">
@@ -59,10 +63,10 @@ export default function MatchingForm({ region }: { region: Region }) {
               <strong>{p.name}</strong> — {formatPrice(region,p.price[region])}{p.days===7?" / 7 days":" / month"}
               <span className="block text-sm text-ink/70">{p.replyRhythm}</span>
             </label>))}</div>
-          <button disabled={!chosen} onClick={checkout} className="mt-5 rounded-full bg-primary px-6 py-3 font-semibold text-white disabled:opacity-40">
-            {chosen ? "Continue to secure checkout" : "Choose a counselor first"}</button>
-          {checkoutMsg && <p role="status" className="mt-3 rounded-2xl bg-mint p-3 text-sm">{checkoutMsg} <Link className="font-bold underline" href="/auth/login">Sign in to the demo dashboard</Link></p>}
-          <p className="mt-3 text-xs text-ink/60">Payments run through Stripe in test mode until merchant and clinical approvals are complete. No health information is sent to Stripe.</p>
+          <button disabled={!chosen || paying} onClick={checkout} className="mt-5 rounded-full bg-primary px-6 py-3 font-semibold text-white disabled:opacity-40">
+            {!chosen ? `Choose a ${c.counselor} first` : paying ? "Opening PayPal…" : "Pay with PayPal"}</button>
+          {checkoutMsg && <p role="alert" className="mt-3 rounded-2xl bg-peach/60 p-3 text-sm">{checkoutMsg}</p>}
+          <p className="mt-3 text-xs text-ink/60">Secure payment through PayPal. You will be redirected to PayPal to approve the payment, then returned here. No health, intake or message information is sent to PayPal — only the plan and region.</p>
         </div>
       </>}
       <button onClick={()=>{setResult(null);setStep(0);}} className="font-semibold text-primary underline">Start again</button>

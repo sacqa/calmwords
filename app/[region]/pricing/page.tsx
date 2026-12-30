@@ -19,6 +19,6 @@ export default async function Page({params}:{params:Promise<{region:string}>}){
     <p className="mt-3 max-w-2xl text-lg text-ink/75">Plans are priced by reply rhythm, not by counting your words. Eligibility is checked before payment; no eligible {c.counselor} means no charge.</p>
     <div className="mt-6"><RegionNote region={region}/></div>
     <div className="mt-8"><PricingTable region={region}/></div>
-    <p className="mt-6 text-sm text-ink/65">Sample configurable prices. Stripe test mode until merchant, clinical and legal approvals are complete. *Live text sessions behind a feature flag, only where staffed.</p>
+    <p className="mt-6 text-sm text-ink/65">Prices in {c.currency}. Secure payment through PayPal; eligibility is checked before you pay, and you will not be charged if no eligible {c.counselor} is available. *Live text sessions behind a feature flag, only where staffed.</p>
   </main><Footer region={region}/></>;
 }

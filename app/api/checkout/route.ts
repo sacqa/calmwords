@@ -6,8 +6,9 @@ export async function POST(req: Request){
   if (!parsed.success) return NextResponse.json({ error:"Invalid plan selection." }, { status:400 });
   const { region, planId } = parsed.data; const plan = getPlan(planId)!; const rc = regionConfig[region];
   if (!hasStripe()) {
-    return NextResponse.json({ demo:true,
-      message:`Demo checkout: ${plan.name} (${rc.symbol}${plan.price[region]}) selected. No payment was taken — add Stripe test keys to enable real Checkout.` });
+    return NextResponse.json(
+      { error:"Stripe is not configured. PayPal is the primary payment method — use /api/paypal/create-order. No payment was taken." },
+      { status:503 });
   }
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
   const session = await stripe.checkout.sessions.create({
@@ -21,5 +22,5 @@ export async function POST(req: Request){
     success_url: `${config.siteUrl}/dashboard/billing?checkout=success`,
     cancel_url: `${config.siteUrl}/${region}/pricing?checkout=cancelled`
   });
-  return NextResponse.json({ demo:false, url: session.url });
+  return NextResponse.json({ url: session.url });
 }
