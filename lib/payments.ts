@@ -19,7 +19,11 @@ export async function recordPayment(rec: Omit<PaymentRecord, "createdAt">): Prom
   // Persist into the admin-managed store so Orders survives restarts.
   await recordSiteOrder({ provider: rec.provider, orderId: rec.orderId, captureId: rec.captureId,
     planId: rec.planId, region: rec.region, amountCents: rec.amountCents,
-    currency: rec.currency, status: rec.status, createdAt: record.createdAt }).catch(() => {});
+    currency: rec.currency, status: rec.status, createdAt: record.createdAt,
+    method: rec.method || rec.provider, customerEmail: rec.customerEmail || "",
+    planName: rec.planName || "", counselorSlug: rec.counselorSlug || "",
+    reference: rec.reference || "",
+    paidAt: rec.status === "paid" ? record.createdAt : undefined }).catch(() => {});
   runtimeStore.processedOrders.add(rec.orderId);
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

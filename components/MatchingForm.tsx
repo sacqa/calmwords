@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react"; import Link from "next/link";
+import { useEffect, useMemo, useState } from "react"; import Link from "next/link";
 import { concerns } from "@/lib/data"; import type { SitePlan, SiteCounselor } from "@/lib/site-data"; import { regionConfig, type Region } from "@/lib/regions";
 import type { MatchResult } from "@/lib/matching"; import { formatPrice } from "@/lib/pricing";
 import { CounselorCard } from "./Cards";
@@ -14,6 +14,16 @@ export default function MatchingForm({ region, plans }: { region: Region; plans:
   const [budget, setBudget] = useState(plans.find(p=>p.featured)?.slug || plans[0]?.slug || "standard"); const [consent, setConsent] = useState(false);
   const [plan, setPlan] = useState(plans.find(p=>p.featured)?.slug || plans[0]?.slug || "standard"); const [chosen, setChosen] = useState<string>("");
   const [checkoutMsg, setCheckoutMsg] = useState(""); const [paying, setPaying] = useState(false);
+  const [methods, setMethods] = useState<{ paypal: boolean; bankTransfer: boolean } | null>(null);
+  const [method, setMethod] = useState<"paypal" | "bank_transfer">("paypal");
+  const [bankOrder, setBankOrder] = useState<null | { order: Record<string, string>; bank: Record<string, string> }>(null);
+  useEffect(() => {
+    fetch("/api/checkout/methods").then(r => r.json()).then(d => {
+      const m = { paypal: d.paypal === true, bankTransfer: d.bankTransfer === true };
+      setMethods(m);
+      setMethod(m.paypal ? "paypal" : "bank_transfer");
+    }).catch(() => setMethods({ paypal: false, bankTransfer: false }));
+  }, []);
   const progress = useMemo(()=>Math.round(((step+1)/steps.length)*100),[step]);
   const toggle = (x:string)=>setPicked(p=>p.includes(x)?p.filter(y=>y!==x):[...p,x].slice(0,5));
   async function submit() {
@@ -29,12 +39,20 @@ export default function MatchingForm({ region, plans }: { region: Region; plans:
   async function checkout() {
     setPaying(true); setCheckoutMsg("");
     try {
+      if (method === "bank_transfer") {
+        const res = await fetch("/api/checkout/bank-transfer", { method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({ region, planId: plan, counselorSlug: chosen }) });
+        const data = await res.json().catch(()=>({}));
+        if (res.ok && data.order) { setBankOrder(data); return; }
+        setCheckoutMsg(data.error || "Bank-transfer checkout could not start. No order was created.");
+        return;
+      }
       const res = await fetch("/api/paypal/create-order", { method:"POST", headers:{"Content-Type":"application/json"},
         body: JSON.stringify({ region, planId: plan, counselorSlug: chosen }) });
       const data = await res.json().catch(()=>({}));
       if (res.ok && data.approveUrl) { window.location.href = data.approveUrl; return; }
       setCheckoutMsg(data.error || "PayPal checkout could not start. No payment was taken.");
-    } catch { setCheckoutMsg("PayPal checkout could not start. No payment was taken."); }
+    } catch { setCheckoutMsg("Checkout could not start. No payment was taken."); }
     finally { setPaying(false); }
   }
   if (result) return (
@@ -63,10 +81,59 @@ export default function MatchingForm({ region, plans }: { region: Region; plans:
               <strong>{p.name}</strong> — {formatPrice(region,p.price)} / {p.periodLabel}
               <span className="block text-sm text-ink/70">{p.replyRhythm}</span>
             </label>))}</div>
-          <button disabled={!chosen || paying} onClick={checkout} className="mt-5 btn-primary rounded-full px-6 py-3 font-semibold disabled:opacity-40">
-            {!chosen ? `Choose a ${c.counselor} first` : paying ? "Opening PayPal…" : "Pay with PayPal"}</button>
-          {checkoutMsg && <p role="alert" className="mt-3 glass-peach rounded-2xl p-3 text-sm">{checkoutMsg}</p>}
-          <p className="mt-3 text-xs text-ink/60">Secure payment through PayPal. You will be redirected to PayPal to approve the payment, then returned here. No health, intake or message information is sent to PayPal — only the plan and region.</p>
+          <h4 className="mt-6 font-heading text-lg font-bold text-deep">How would you like to pay?</h4>
+          {methods === null ? <p className="mt-2 text-sm text-ink/70">Loading payment methods…</p>
+            : !methods.paypal && !methods.bankTransfer ? (
+              <p role="alert" className="mt-3 glass-peach rounded-2xl p-3 text-sm text-deep">
+                Payments are not available yet — no payment method is connected, so nobody can be charged.
+                Please check back shortly or join the waitlist.</p>
+            ) : (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {methods.paypal && (
+                  <label className={`glass cursor-pointer rounded-3xl p-4 transition ${method==="paypal"?"ring-2 ring-primary/60":""}`}>
+                    <input type="radio" name="paymethod" className="mr-2" checked={method==="paypal"} onChange={()=>setMethod("paypal")} />
+                    <strong>PayPal</strong>
+                    <span className="block text-sm text-ink/70">Pay now and start as soon as payment confirms.</span>
+                  </label>)}
+                {methods.bankTransfer && (
+                  <label className={`glass cursor-pointer rounded-3xl p-4 transition ${method==="bank_transfer"?"ring-2 ring-primary/60":""}`}>
+                    <input type="radio" name="paymethod" className="mr-2" checked={method==="bank_transfer"} onChange={()=>setMethod("bank_transfer")} />
+                    <strong>Bank transfer</strong>
+                    <span className="block text-sm text-ink/70">We show you the bank details and a payment reference. Your plan starts once we confirm the transfer arrived.</span>
+                  </label>)}
+              </div>)}
+          {bankOrder ? (
+            <div className="mt-5 glass-mint rounded-3xl p-5 text-deep">
+              <h4 className="font-heading text-lg font-bold">Bank transfer details</h4>
+              <p className="mt-1 text-sm">Order created — status <strong>pending payment</strong>. Please transfer
+                exactly <strong>{bankOrder.order.currency} {bankOrder.order.amount}</strong> and quote reference{" "}
+                <strong className="font-mono">{bankOrder.order.reference}</strong>
+                {bankOrder.order.expiresAt ? <> by {new Date(bankOrder.order.expiresAt).toLocaleDateString("en-GB")}</> : null}.
+                Your plan starts once we confirm the money arrived.</p>
+              <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                {[["Bank", bankOrder.bank.bankName], ["Account title", bankOrder.bank.accountTitle],
+                  ["IBAN", bankOrder.bank.iban], ["Account number", bankOrder.bank.accountNumber],
+                  ["SWIFT / BIC", bankOrder.bank.swift], ["Routing / sort code", bankOrder.bank.routingCode],
+                  ["Currency note", bankOrder.bank.currencyNote]].filter(([, v]) => v).map(([k, v]) => (
+                  <div key={k}><dt className="font-semibold">{k}</dt><dd className="break-all">{v}</dd></div>))}
+              </dl>
+              {bankOrder.bank.instructions && <p className="mt-3 text-sm">{bankOrder.bank.instructions}</p>}
+              <p className="mt-3 text-sm">This order also appears in your{" "}
+                <Link href="/dashboard/billing" className="font-semibold underline">billing dashboard</Link>,
+                where you can add your transfer receipt reference.</p>
+            </div>
+          ) : (
+            <button disabled={!chosen || paying || !methods || (!methods.paypal && !methods.bankTransfer)}
+              onClick={checkout} className="mt-5 btn-primary rounded-full px-6 py-3 font-semibold disabled:opacity-40">
+              {!chosen ? `Choose a ${c.counselor} first`
+                : paying ? "Please wait…"
+                : method === "bank_transfer" ? "Continue with bank transfer" : "Pay with PayPal"}</button>
+          )}
+          {checkoutMsg && <p role="alert" className="mt-3 glass-peach rounded-2xl p-3 text-sm">{checkoutMsg}
+            {checkoutMsg.includes("sign in") && <> <Link href="/auth/login" className="font-semibold underline">Sign in</Link></>}</p>}
+          <p className="mt-3 text-xs text-ink/60">PayPal: you are redirected to PayPal to approve, then returned here.
+            Bank transfer: your plan activates after we confirm receipt. No health, intake or message
+            information is sent to any payment provider — only the plan and region.</p>
         </div>
       </>}
       <button onClick={()=>{setResult(null);setStep(0);}} className="font-semibold text-primary underline">Start again</button>

@@ -24,36 +24,60 @@ npm start          # production server
 There is no sample-data mode. Account creation works immediately with zero
 setup via built-in email/password auth (scrypt-hashed passwords, signed
 session cookie); Supabase Auth takes over automatically once configured.
-Without other credentials the site is honest about it: PayPal checkout
-returns "PayPal is not configured yet" (no fake payment), messaging is
+Without other credentials the site is honest about it: checkout shows
+"payments are not available yet" until the admin connects PayPal or bank
+transfer in **Admin → Payments** (no fake payment), messaging is
 closed rather than auto-replying, matching returns a waitlist, and
 dashboards show real rows or honest empty states. Checkout also refuses
 payment (409) while no verified counselor can be matched — nobody is
 charged for a counselor who does not exist.
 
-## PayPal setup (primary payment merchant)
-1. Go to **developer.paypal.com** → Apps & Credentials. Create an app under **Sandbox**
-   first. Copy its **Client ID** and **Secret**.
-2. Set env vars (locally in `.env.local`, on Hostinger in the Node.js app's
-   Environment variables, then redeploy):
-   - `PAYPAL_CLIENT_ID` = sandbox (later live) client id
-   - `PAYPAL_CLIENT_SECRET` = sandbox (later live) secret — server-only, never commit it
-   - `NEXT_PUBLIC_PAYPAL_CLIENT_ID` = same client id
-   - `PAYPAL_ENV=sandbox` for testing, `PAYPAL_ENV=live` only with live credentials
-   - `NEXT_PUBLIC_SITE_URL=https://proven-linen-wren-53.hostingersite.com`
-3. Test (once a verified counselor is onboarded and matching can return them):
-   open `/us/get-started`, complete matching, choose a counselor + plan,
-   **Pay with PayPal**, approve with a PayPal sandbox buyer account, and confirm you
-   land on `/checkout/success` with "Payment confirmed". Until then checkout
-   honestly returns 409 and takes no payment. Amounts are computed
-   server-side (US $39/$129/$199, UK £29/£99/£159); only plan + region are sent to PayPal.
-4. Webhook: in the same PayPal app, add a webhook for event
+## Payments setup — connect merchants in the admin panel
+
+Customers choose at checkout: **PayPal** or **Bank transfer** (only methods
+you have enabled + configured are offered; if none, checkout honestly says
+payments are not available yet). Nobody is charged until a verified +
+active counselor exists.
+
+### PayPal (connect in admin — recommended)
+1. Go to **developer.paypal.com** → Apps & Credentials. Create an app under
+   **Sandbox** first. Copy its **Client ID** and **Secret**. If a secret was
+   ever shared anywhere (chat, email, screenshot), **regenerate it in PayPal
+   first** and use only the new one.
+2. Sign in as admin → **Payments** → paste Client ID + Secret, mode
+   **Sandbox**, enable PayPal, **Save**, then **Test connection**.
+   The secret is stored AES-256-GCM encrypted on the server, is write-only
+   (never shown again), and is excluded from backups. Set `SESSION_SECRET`
+   in Hostinger for the strongest encryption key.
+3. Webhook: in the same PayPal app add a webhook for event
    `PAYMENT.CAPTURE.COMPLETED` pointing to
-   `https://proven-linen-wren-53.hostingersite.com/api/webhooks/paypal`,
-   then set `PAYPAL_WEBHOOK_ID` to the webhook id PayPal shows and redeploy.
-5. Go live: create/switch to a **Live** app in PayPal, replace the three PayPal
-   credential values with the live ones, set `PAYPAL_ENV=live`, add the live webhook
-   (same URL) and its id, redeploy, and make one small real purchase to verify.
+   `https://proven-linen-wren-53.hostingersite.com/api/webhooks/paypal`
+   (the Payments page shows the exact URL), then paste the Webhook ID
+   PayPal shows into Admin → Payments.
+4. Test purchase (once a verified counselor is onboarded): `/us/get-started`
+   → matching → choose counselor + plan → **PayPal** → approve with a
+   sandbox buyer → "Payment confirmed". Amounts come server-side from
+   Admin → Plans; only plan + region are sent to PayPal.
+5. Go live: create a **Live** PayPal app, paste its Client ID/Secret in
+   Admin → Payments, switch mode to **Live**, add the live webhook + ID,
+   test connection, then make one small real purchase to verify.
+6. **Disconnect** in Admin → Payments deletes the stored credentials.
+   The old `PAYPAL_*` env vars still work as a fallback when nothing is
+   connected in admin; an admin connection takes precedence, and disabling
+   PayPal in admin turns it off even if env vars exist.
+
+### Bank transfer
+Admin → **Payments** → enter bank name, account title, IBAN (checksum
+validated) and/or account number, SWIFT/BIC, routing/sort code, currency
+note and instructions, set pending-order expiry days, enable, save.
+Customers choosing bank transfer see these details with a unique reference
+(`CW-XXXXXXXX`) and the exact amount; the order stays **pending payment**
+in Admin → **Orders** and in the customer's billing dashboard (where they
+can add their transfer receipt reference). **Mark paid** in Orders only
+after the money has arrived — that activates their plan. Orders also
+support cancel, mark refunded (record), refund via PayPal (real refund,
+admin-confirmed), admin notes, method/status filters and delete.
+
 
 ## Accounts + admin dashboard access
 
@@ -125,11 +149,19 @@ audit log:
   yourself or the last remaining admin. Passwords are never shown.
 - **Waitlist / Tickets** — waitlist sign-ups and contact-form messages,
   with status tracking and delete.
-- **Orders** — recorded payments, deletable records.
+- **Payments** — connect your PayPal merchant (Client ID/Secret entered
+  here, secret encrypted + write-only, sandbox/live, test connection,
+  disconnect, webhook URL/ID) and bank-transfer details (IBAN validated,
+  instructions, pending-order expiry). Enabled methods are offered at
+  checkout for the customer to choose.
+- **Orders** — PayPal + bank-transfer orders with method/status filters
+  and detail view: mark bank transfers paid (activates the plan), cancel,
+  mark refunded, refund via PayPal, admin notes, delete.
 - **Audit log** — who changed what, when (never message content/passwords).
 - **Backup** — download the full site data as one JSON file, or restore a
-  previous backup. Backups never include user accounts or passwords, and
-  restoring never overwrites them.
+  previous backup. Backups never include user accounts, passwords or
+  payment credentials (PayPal secret / bank details live in a separate
+  `payments.json`), and restoring never overwrites them.
 
 Data lives in `data/site.json` next to `data/users.json` (or `AUTH_DATA_DIR`
 if set), seeded from the code defaults on first run. Same persistence

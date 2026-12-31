@@ -402,7 +402,7 @@ export function BackupPanel() {
       const a = document.createElement("a");
       a.href = url; a.download = "calmwords-backup.json"; a.click();
       URL.revokeObjectURL(url);
-      setMsg("Backup downloaded. It contains site data only — never user accounts or passwords.");
+      setMsg("Backup downloaded. It contains site data only — never user accounts, passwords or payment credentials.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not download backup."); }
     finally { setBusy(false); }
   }
@@ -422,7 +422,7 @@ export function BackupPanel() {
     <div className="glass-strong space-y-5 rounded-[2rem] p-5 sm:p-6">
       <p className="text-ink/75">Download a full backup of everything the admin panel manages (settings, plans, counselors,
         blog, FAQs, content, waitlist, tickets, orders) as one JSON file, or restore a previous backup.
-        User accounts and passwords are never included and never overwritten by a restore.</p>
+        User accounts, passwords and payment credentials (PayPal secret, bank details) are never included and never overwritten by a restore.</p>
       <Feedback msg={msg} error={error} />
       <div className="flex flex-wrap items-center gap-3">
         <button disabled={busy} onClick={() => void download()} className={btnPrimary}>

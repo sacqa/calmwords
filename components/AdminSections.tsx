@@ -1,6 +1,7 @@
 "use client";
 /** Section configurations for the generic admin CRUD panel. */
 import { CrudPanel, StatusPanel, type CrudConfig } from "./AdminPanel";
+import { OrdersPanel } from "./AdminPayments";
 
 const yesNo = (v: unknown) => (v === true ? "Yes" : "No");
 const list = (v: unknown) => (Array.isArray(v) ? v.join(", ") : "");
@@ -160,15 +161,4 @@ export function TicketsSection() {
     ]} />;
 }
 
-export function OrdersSection() {
-  return <StatusPanel resource="orders"
-    intro="Recorded PayPal/Stripe payments (plan and amount only — never health or message data). Deleting removes the record from this list."
-    columns={[
-      { label: "Order", value: r => String(r.orderId) },
-      { label: "Provider", value: r => String(r.provider) },
-      { label: "Plan", value: r => `${String(r.planId)} (${String(r.region).toUpperCase()})` },
-      { label: "Amount", value: r => `${String(r.currency)} ${(Number(r.amountCents) / 100).toFixed(2)}` },
-      { label: "Status", value: r => String(r.status) },
-      { label: "Date", value: r => new Date(String(r.createdAt)).toLocaleDateString("en-GB") }
-    ]} />;
-}
+export function OrdersSection() { return <OrdersPanel />; }

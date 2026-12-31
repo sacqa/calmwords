@@ -12,7 +12,7 @@ const nav: Record<string,[string,string][]> = {
     ["Blog","/dashboard/admin/blog"],["FAQs","/dashboard/admin/faqs"],
     ["Pages","/dashboard/admin/content"],["Users","/dashboard/admin/users"],
     ["Waitlist","/dashboard/admin/waitlist"],["Tickets","/dashboard/admin/tickets"],
-    ["Orders","/dashboard/admin/orders"],["Audit Log","/dashboard/admin/audit"],
+    ["Payments","/dashboard/admin/payments"],["Orders","/dashboard/admin/orders"],["Audit Log","/dashboard/admin/audit"],
     ["Backup","/dashboard/admin/backup"]]
 };
 export default function DashboardShell({ role, title, children }:

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { verifyWebhookSignature, parseCustomId, expectedAmount, isPayPalConfigured } from "@/lib/paypal";
+import { verifyWebhookSignature, parseCustomId, expectedAmount } from "@/lib/paypal";
+import { resolvePayPal } from "@/lib/payment-config";
 import { recordPayment } from "@/lib/payments";
 import { runtimeStore } from "@/lib/store";
 import { findPlan } from "@/lib/site-data";
@@ -8,11 +9,12 @@ export async function POST(req: Request) {
   const event = await req.json().catch(() => null) as Record<string, unknown> | null;
   if (!event || typeof event.id !== "string" || typeof event.event_type !== "string")
     return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 });
-  if (!isPayPalConfigured() || !process.env.PAYPAL_WEBHOOK_ID) {
+  const creds = await resolvePayPal();
+  if (!creds || !creds.webhookId) {
     return NextResponse.json(
-      { error: "PayPal webhook is not configured yet (PAYPAL_WEBHOOK_ID missing)." }, { status: 503 });
+      { error: "PayPal webhook is not configured yet (webhook ID missing in admin Payments)." }, { status: 503 });
   }
-  const verified = await verifyWebhookSignature(req.headers, event).catch(() => false);
+  const verified = await verifyWebhookSignature(req.headers, event, creds).catch(() => false);
   if (!verified) return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
 
   // Idempotency: production equivalent is the webhook_events unique constraint.
@@ -33,10 +35,10 @@ export async function POST(req: Request) {
         plan ? { name: plan.name, price: plan.price, days: plan.days, currency: plan.currency } : undefined);
       if (String(amount.value) === expected.value && String(amount.currency_code) === expected.currency) {
         await recordPayment({
-          provider: "paypal", orderId,
+          provider: "paypal", method: "paypal", orderId,
           captureId: resource.id ? String(resource.id) : null,
-          planId: meta.planId, region: meta.region,
-          amountCents: expected.amountCents, currency: expected.currency, status: "COMPLETED"
+          planId: meta.planId, planName: plan?.name || meta.planId, region: meta.region,
+          amountCents: expected.amountCents, currency: expected.currency, status: "paid"
         });
       }
     }

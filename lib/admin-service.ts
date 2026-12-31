@@ -11,7 +11,13 @@ import {
   type Collection
 } from "./site-data";
 import { listUsers, adminUpdateUser, adminDeleteUser, authStatus, AuthError } from "./builtin-auth";
-import { hasSupabase, hasStripe, hasResend, hasPayPal } from "./config";
+import { hasSupabase, hasStripe, hasResend } from "./config";
+import {
+  adminPaymentView, updatePayPalConfig, updateBankConfig, updateBankExpiryDays,
+  availablePaymentMethods, isValidIban, resolvePayPal
+} from "./payment-config";
+import { patchOrder, findOrderById } from "./site-data";
+import { refundCapture } from "./paypal";
 import { runtimeStore } from "./store";
 
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens").max(100);
@@ -70,6 +76,31 @@ export const blockSchema = z.object({
   title: z.string().trim().max(200), body: z.string().max(20000)
 });
 
+export const paypalPatchSchema = z.object({
+  enabled: z.boolean().optional(),
+  mode: z.enum(["sandbox", "live"]).optional(),
+  clientId: z.string().trim().max(200).optional(),
+  clientSecret: z.string().trim().max(500).optional(),
+  webhookId: z.string().trim().max(200).optional(),
+  disconnect: z.boolean().optional()
+});
+export const bankPatchSchema = z.object({
+  enabled: z.boolean().optional(),
+  bankName: z.string().trim().max(160).optional(),
+  accountTitle: z.string().trim().max(160).optional(),
+  iban: z.string().trim().max(60).optional(),
+  accountNumber: z.string().trim().max(60).optional(),
+  swift: z.string().trim().max(20).optional(),
+  routingCode: z.string().trim().max(30).optional(),
+  currencyNote: z.string().trim().max(200).optional(),
+  instructions: z.string().trim().max(2000).optional()
+}).refine(v => !v.iban || isValidIban(v.iban), "That IBAN does not pass the IBAN checksum — please check it.");
+export const orderPatchSchema = z.object({
+  status: z.enum(["pending", "pending_payment", "paid", "cancelled", "refunded", "failed"]).optional(),
+  adminNote: z.string().trim().max(1000).optional(),
+  refundViaPayPal: z.boolean().optional()
+}).refine(v => v.status !== undefined || v.adminNote !== undefined, "Nothing to update.");
+
 export const waitlistPatchSchema = z.object({ status: z.enum(["new", "contacted", "closed"]) });
 export const ticketPatchSchema = z.object({ status: z.enum(["new", "in-progress", "closed"]) });
 export const userPatchSchema = z.object({
@@ -116,7 +147,8 @@ export async function adminOverview() {
     },
     system: {
       authMode: auth.mode, authPersistent: auth.persistent, siteDataPersistent: site.persistent,
-      integrations: { supabase: hasSupabase(), paypal: hasPayPal(), stripe: hasStripe(), resend: hasResend() },
+      integrations: { supabase: hasSupabase(), paypal: (await availablePaymentMethods()).paypal, stripe: hasStripe(), resend: hasResend() },
+      payments: await availablePaymentMethods(),
       maintenanceEnabled: d.settings.maintenanceEnabled
     },
     settings: d.settings
@@ -128,6 +160,7 @@ export async function adminList(resource: string): Promise<unknown> {
   switch (resource) {
     case "overview": return adminOverview();
     case "settings": return { settings: d.settings };
+    case "payments": return { payments: await adminPaymentView() };
     case "users": return { users: await listUsers() };
     case "audit": return { audit: d.audit };
     case "orders": {
@@ -136,7 +169,9 @@ export async function adminList(resource: string): Promise<unknown> {
         if (!merged.some(o => o.orderId === p.orderId)) {
           merged.push({ id: `runtime-${p.orderId}`, provider: p.provider, orderId: p.orderId,
             captureId: p.captureId, planId: p.planId, region: p.region,
-            amountCents: p.amountCents, currency: p.currency, status: p.status, createdAt: p.createdAt });
+            amountCents: p.amountCents, currency: p.currency, status: p.status, createdAt: p.createdAt,
+            method: p.method || p.provider, customerEmail: p.customerEmail || "",
+            planName: p.planName || "", counselorSlug: p.counselorSlug || "", reference: p.reference || "" });
         }
       }
       return { orders: merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
@@ -167,6 +202,48 @@ export async function adminCreate(resource: string, body: unknown, actor: string
 }
 
 export async function adminUpdate(resource: string, id: string, body: unknown, actor: string): Promise<unknown> {
+  if (resource === "payments") {
+    if (id === "paypal") {
+      await updatePayPalConfig(parse(paypalPatchSchema, body), actor);
+    } else if (id === "bank") {
+      const raw = (body || {}) as Record<string, unknown>;
+      const { bankOrderExpiryDays, ...bankPatch } = raw;
+      await updateBankConfig(parse(bankPatchSchema, bankPatch), actor);
+      if (bankOrderExpiryDays !== undefined) {
+        const days = Number(bankOrderExpiryDays);
+        if (!Number.isFinite(days) || days < 1 || days > 30)
+          throw new SiteDataError(400, "Bank-transfer expiry must be between 1 and 30 days.");
+        await updateBankExpiryDays(days, actor);
+      }
+    } else {
+      throw new SiteDataError(404, "Unknown payment section.");
+    }
+    return { payments: await adminPaymentView() };
+  }
+  if (resource === "orders") {
+    const patch = parse(orderPatchSchema, body);
+    const order = await findOrderById(id);
+    if (!order) throw new SiteDataError(404, "Order not found.");
+    let note = patch.adminNote;
+    if (patch.status === "refunded" && patch.refundViaPayPal) {
+      if ((order.method || order.provider) !== "paypal" || !order.captureId)
+        throw new SiteDataError(400, "This order has no PayPal capture to refund. Refund it in your bank/PayPal dashboard and mark it refunded here.");
+      const creds = await resolvePayPal();
+      if (!creds) throw new SiteDataError(503, "PayPal is not connected, so the refund cannot be sent from here.");
+      try {
+        const refund = await refundCapture(order.captureId, creds);
+        note = `${note ? `${note} ` : ""}PayPal refund ${refund.id} (${refund.status}).`;
+      } catch {
+        throw new SiteDataError(502, "PayPal refused the refund. Check the PayPal dashboard — the order was not changed.");
+      }
+    }
+    const updated = await patchOrder(id, {
+      ...(patch.status ? { status: patch.status } : {}),
+      ...(patch.status === "paid" ? { paidAt: new Date().toISOString() } : {}),
+      ...(note !== undefined ? { adminNote: note } : {})
+    }, actor, "orders.update");
+    return { order: updated };
+  }
   if (resource === "settings") {
     const patch = parse(settingsSchema, body);
     return { settings: await updateSettings(patch, actor) };

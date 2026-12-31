@@ -1,7 +1,9 @@
 /**
  * PayPal Orders API v2 — SERVER ONLY.
- * Never import this module from a client component: it reads
- * PAYPAL_CLIENT_SECRET. Amounts are always computed server-side from
+ * Never import this module from a client component: it handles the
+ * client secret (admin-connected in /dashboard/admin/payments, encrypted
+ * at rest, or PAYPAL_* env fallback — see lib/payment-config.ts).
+ * Amounts are always computed server-side from
  * lib/pricing + region currency; the browser never supplies an amount.
  * custom_id carries planId + region only — never health, intake,
  * counselor-choice or message data.
@@ -85,34 +87,64 @@ export function buildOrderPayload(region: Region, planId: string, siteUrl: strin
   };
 }
 
-interface TokenCache { accessToken: string; expiresAt: number; env: PayPalEnv }
+export interface PayPalCredentials {
+  clientId: string; clientSecret: string; mode: PayPalEnv; webhookId?: string;
+}
+export function paypalBaseUrlForMode(mode: PayPalEnv): string {
+  return mode === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+}
+function envCredentials(): PayPalCredentials | null {
+  if (!isPayPalConfigured()) return null;
+  return {
+    clientId: process.env.PAYPAL_CLIENT_ID as string,
+    clientSecret: process.env.PAYPAL_CLIENT_SECRET as string,
+    mode: paypalEnv(), webhookId: process.env.PAYPAL_WEBHOOK_ID || ""
+  };
+}
+
+interface TokenCache { accessToken: string; expiresAt: number; key: string }
 const g = globalThis as unknown as { __calmwordsPayPalToken?: TokenCache };
 
-async function getAccessToken(): Promise<string> {
-  if (!isPayPalConfigured()) throw new PayPalNotConfiguredError();
-  const env = paypalEnv();
+async function getAccessToken(creds?: PayPalCredentials | null): Promise<string> {
+  const c = creds ?? envCredentials();
+  if (!c) throw new PayPalNotConfiguredError();
+  const key = `${c.mode}:${c.clientId}`;
   const cached = g.__calmwordsPayPalToken;
-  if (cached && cached.env === env && cached.expiresAt > Date.now() + 60_000) return cached.accessToken;
-  const basic = Buffer.from(`${process.env.PAYPAL_CLIENT_ID}:${process.env.PAYPAL_CLIENT_SECRET}`).toString("base64");
-  const res = await fetch(`${paypalBaseUrl()}/v1/oauth2/token`, {
+  if (cached && cached.key === key && cached.expiresAt > Date.now() + 60_000) return cached.accessToken;
+  const basic = Buffer.from(`${c.clientId}:${c.clientSecret}`).toString("base64");
+  let res: Response;
+  try {
+    res = await fetch(`${paypalBaseUrlForMode(c.mode)}/v1/oauth2/token`, {
     method: "POST",
     headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: "grant_type=client_credentials",
-    cache: "no-store"
-  });
-  if (!res.ok) throw new PayPalApiError(res.status, "PayPal authentication failed. Check PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET and PAYPAL_ENV.");
+    cache: "no-store",
+      signal: AbortSignal.timeout(15_000)
+    });
+  } catch {
+    throw new PayPalApiError(502, "Could not reach PayPal. No payment was taken.");
+  }
+  if (!res.ok) throw new PayPalApiError(res.status, "PayPal authentication failed. Check the Client ID, Client Secret and sandbox/live mode.");
   const data = (await res.json()) as { access_token: string; expires_in: number };
-  g.__calmwordsPayPalToken = { accessToken: data.access_token, expiresAt: Date.now() + data.expires_in * 1000, env };
+  g.__calmwordsPayPalToken = { accessToken: data.access_token, expiresAt: Date.now() + data.expires_in * 1000, key };
   return data.access_token;
 }
 
-async function paypalFetch(path: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
-  const token = await getAccessToken();
-  const res = await fetch(`${paypalBaseUrl()}${path}`, {
+async function paypalFetch(path: string, init: RequestInit = {}, creds?: PayPalCredentials | null): Promise<Record<string, unknown>> {
+  const c = creds ?? envCredentials();
+  if (!c) throw new PayPalNotConfiguredError();
+  const token = await getAccessToken(c);
+  let res: Response;
+  try {
+    res = await fetch(`${paypalBaseUrlForMode(c.mode)}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init.headers || {}) },
-    cache: "no-store"
-  });
+    cache: "no-store",
+      signal: init.signal ?? AbortSignal.timeout(20_000)
+    });
+  } catch {
+    throw new PayPalApiError(502, "Could not reach PayPal. No payment was taken.");
+  }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     // Sanitized: PayPal error name/message only, never credentials or request bodies.
@@ -123,13 +155,13 @@ async function paypalFetch(path: string, init: RequestInit = {}): Promise<Record
 }
 
 export interface CreatedOrder { id: string; status: string; approveUrl: string }
-export async function createOrder(region: Region, planId: string, override?: PlanOverride): Promise<CreatedOrder> {
+export async function createOrder(region: Region, planId: string, override?: PlanOverride, creds?: PayPalCredentials | null): Promise<CreatedOrder> {
   const payload = buildOrderPayload(region, planId, config.siteUrl, override);
   const data = await paypalFetch("/v2/checkout/orders", {
     method: "POST",
     headers: { "PayPal-Request-Id": `calmwords-${planId}-${region}-${Date.now()}` },
     body: JSON.stringify(payload)
-  });
+  }, creds);
   const links = (data.links as { rel: string; href: string }[] | undefined) || [];
   const approve = links.find(l => l.rel === "payer-action") || links.find(l => l.rel === "approve");
   if (!data.id || !approve) throw new PayPalApiError(502, "PayPal did not return an approval link.");
@@ -156,19 +188,20 @@ function extractCapture(order: Record<string, unknown>): CaptureResult {
     customId: unit.custom_id ? String(unit.custom_id) : null
   };
 }
-export async function captureOrder(orderId: string): Promise<CaptureResult> {
-  const data = await paypalFetch(`/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, { method: "POST", body: "{}" });
+export async function captureOrder(orderId: string, creds?: PayPalCredentials | null): Promise<CaptureResult> {
+  const data = await paypalFetch(`/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, { method: "POST", body: "{}" }, creds);
   return extractCapture(data);
 }
-export async function getOrder(orderId: string): Promise<CaptureResult & { orderStatus: string }> {
-  const data = await paypalFetch(`/v2/checkout/orders/${encodeURIComponent(orderId)}`);
+export async function getOrder(orderId: string, creds?: PayPalCredentials | null): Promise<CaptureResult & { orderStatus: string }> {
+  const data = await paypalFetch(`/v2/checkout/orders/${encodeURIComponent(orderId)}`, {}, creds);
   return { ...extractCapture(data), orderStatus: String(data.status || "") };
 }
 
-/** Verify a webhook delivery with PayPal. Returns false when PAYPAL_WEBHOOK_ID is unset. */
-export async function verifyWebhookSignature(headers: Headers, event: unknown): Promise<boolean> {
-  const webhookId = process.env.PAYPAL_WEBHOOK_ID;
-  if (!webhookId || !isPayPalConfigured()) return false;
+/** Verify a webhook delivery with PayPal. Returns false when no webhook id is configured. */
+export async function verifyWebhookSignature(headers: Headers, event: unknown, creds?: PayPalCredentials | null): Promise<boolean> {
+  const c = creds ?? envCredentials();
+  const webhookId = c?.webhookId || "";
+  if (!webhookId || !c) return false;
   const data = await paypalFetch("/v1/notifications/verify-webhook-signature", {
     method: "POST",
     body: JSON.stringify({
@@ -180,6 +213,34 @@ export async function verifyWebhookSignature(headers: Headers, event: unknown): 
       webhook_id: webhookId,
       webhook_event: event
     })
-  });
+  }, c);
   return data.verification_status === "SUCCESS";
+}
+
+/** Admin "Test connection": OAuth token request only, no order created. */
+export async function testPayPalConnection(
+  creds: PayPalCredentials,
+  fetchFn: typeof fetch = fetch
+): Promise<{ ok: boolean; message: string }> {
+  try {
+    const basic = Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString("base64");
+    const res = await fetchFn(`${paypalBaseUrlForMode(creds.mode)}/v1/oauth2/token`, {
+      method: "POST",
+      headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: "grant_type=client_credentials",
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000)
+    });
+    if (res.ok) return { ok: true, message: `Connected to PayPal (${creds.mode}). Credentials are valid.` };
+    return { ok: false, message: `PayPal rejected these credentials for ${creds.mode} mode (HTTP ${res.status}). Check the Client ID, secret and mode — sandbox credentials only work in sandbox mode.` };
+  } catch {
+    return { ok: false, message: "Could not reach PayPal to test the connection. Please try again." };
+  }
+}
+
+/** Refund a captured payment in full via PayPal. Admin-triggered only. */
+export async function refundCapture(captureId: string, creds?: PayPalCredentials | null): Promise<{ id: string; status: string }> {
+  const data = await paypalFetch(`/v2/payments/captures/${encodeURIComponent(captureId)}/refund`,
+    { method: "POST", body: "{}" }, creds);
+  return { id: String(data.id || ""), status: String(data.status || "") };
 }

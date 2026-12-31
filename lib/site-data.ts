@@ -68,6 +68,19 @@ export interface SiteOrder {
   id: string; provider: string; orderId: string; captureId: string | null;
   planId: string; region: string; amountCents: number; currency: string;
   status: string; createdAt: string;
+  /** "paypal" | "bank_transfer" (older rows: provider). */
+  method?: string;
+  customerEmail?: string;
+  planName?: string;
+  counselorSlug?: string;
+  /** Bank-transfer payment reference the customer quotes (CW-XXXXXXXX). */
+  reference?: string;
+  /** Customer-submitted transfer proof note/reference (text only). */
+  proofNote?: string;
+  adminNote?: string;
+  expiresAt?: string;
+  paidAt?: string;
+  updatedAt?: string;
 }
 export interface AuditEntry {
   id: string; actor: string; action: string; target: string; at: string;
@@ -347,9 +360,46 @@ export async function recordSiteOrder(order: Omit<SiteOrder, "id">): Promise<Sit
   return withLock(async () => {
     const d = await loadSiteData();
     const existing = d.orders.find(o => o.orderId === order.orderId);
-    if (existing) return existing;
+    if (existing) {
+      // Capture/webhook confirming an order we created as pending: upgrade
+      // it in place instead of leaving a stale pending row.
+      if (order.status === "paid" && existing.status !== "paid") {
+        existing.status = "paid";
+        existing.captureId = order.captureId ?? existing.captureId;
+        existing.paidAt = new Date().toISOString();
+        existing.updatedAt = existing.paidAt;
+        await persist();
+      }
+      return existing;
+    }
     const row: SiteOrder = { ...order, id: randomUUID() };
     d.orders.unshift(row);
+    await persist();
+    return row;
+  });
+}
+
+export async function findOrderById(id: string): Promise<SiteOrder | undefined> {
+  return (await loadSiteData()).orders.find(o => o.id === id);
+}
+
+export async function listOrdersForEmail(email: string): Promise<SiteOrder[]> {
+  const d = await loadSiteData();
+  return d.orders
+    .filter(o => (o.customerEmail || "").toLowerCase() === email.toLowerCase())
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Patch one order (admin actions, customer proof note). Audit optional. */
+export async function patchOrder(
+  id: string, patch: Partial<SiteOrder>, actor?: string, action?: string
+): Promise<SiteOrder> {
+  return withLock(async () => {
+    const d = await loadSiteData();
+    const row = d.orders.find(o => o.id === id);
+    if (!row) throw new SiteDataError(404, "Order not found.");
+    Object.assign(row, patch, { id: row.id, updatedAt: new Date().toISOString() });
+    if (actor && action) audit(d, actor, action, `${row.reference || row.orderId} status=${row.status}`);
     await persist();
     return row;
   });
@@ -359,7 +409,12 @@ export async function recordSiteOrder(order: Omit<SiteOrder, "id">): Promise<Sit
 
 export async function exportSiteData(): Promise<SiteData> {
   const d = await loadSiteData();
-  return JSON.parse(JSON.stringify(d)) as SiteData;
+  const copy = JSON.parse(JSON.stringify(d)) as SiteData & Record<string, unknown>;
+  // Payment credentials live in payments.json (never exported). Strip any
+  // such keys defensively in case an old/foreign backup shape sneaks in.
+  delete copy.payments;
+  delete copy.paymentConfig;
+  return copy;
 }
 
 export async function importSiteData(raw: unknown, actor: string): Promise<SiteData> {
@@ -373,6 +428,9 @@ export async function importSiteData(raw: unknown, actor: string): Promise<SiteD
     throw new SiteDataError(400, "Backup field \"settings\" must be an object.");
   return withLock(async () => {
     const d = await loadSiteData();
+    // A backup can never overwrite payment credentials (separate store).
+    delete (candidate as Record<string, unknown>).payments;
+    delete (candidate as Record<string, unknown>).paymentConfig;
     const next = normalize(candidate);
     // Import never touches user accounts/passwords (they live in users.json,
     // which is not part of this backup at all).

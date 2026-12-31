@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
 import { checkoutSchema } from "@/lib/validation";
 import { findPlan, listPublicCounselors } from "@/lib/site-data";
-import { createOrder, isPayPalConfigured, PayPalApiError, expectedAmount } from "@/lib/paypal";
+import { createOrder, PayPalApiError, expectedAmount } from "@/lib/paypal";
+import { resolvePayPal } from "@/lib/payment-config";
+import { recordSiteOrder } from "@/lib/site-data";
+import { sessionFromRequest } from "@/lib/customer-session";
 
 export async function POST(req: Request) {
   const parsed = checkoutSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid plan selection." }, { status: 400 });
-  if (!isPayPalConfigured()) {
+  const creds = await resolvePayPal();
+  if (!creds) {
     return NextResponse.json(
-      { error: "PayPal is not configured yet. No payment was taken. Please try again later or contact support." },
+      { error: "PayPal is not connected yet. No payment was taken. Please choose another payment method or contact support." },
       { status: 503 }
     );
   }
@@ -25,8 +29,16 @@ export async function POST(req: Request) {
   if (!plan) return NextResponse.json({ error: "That plan is not available. No payment was taken." }, { status: 400 });
   const override = { name: plan.name, price: plan.price, days: plan.days, currency: plan.currency };
   try {
-    const order = await createOrder(region, planId, override);
+    const order = await createOrder(region, planId, override, creds);
     const expected = expectedAmount(region, planId, override);
+    const session = await sessionFromRequest(req);
+    await recordSiteOrder({
+      provider: "paypal", method: "paypal", orderId: order.id, captureId: null,
+      planId, planName: plan.name, region, amountCents: expected.amountCents,
+      currency: expected.currency, status: "pending",
+      createdAt: new Date().toISOString(),
+      customerEmail: session?.email || "", counselorSlug: parsed.data.counselorSlug || ""
+    }).catch(() => {});
     return NextResponse.json({
       orderId: order.id, status: order.status, approveUrl: order.approveUrl,
       amount: expected.value, currency: expected.currency, planId, region
