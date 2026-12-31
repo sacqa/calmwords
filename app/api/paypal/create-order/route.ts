@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkoutSchema } from "@/lib/validation";
-import { counselors } from "@/lib/data";
+import { findPlan, listPublicCounselors } from "@/lib/site-data";
 import { createOrder, isPayPalConfigured, PayPalApiError, expectedAmount } from "@/lib/paypal";
 
 export async function POST(req: Request) {
@@ -14,15 +14,19 @@ export async function POST(req: Request) {
   }
   // Never charge for a counselor who does not exist: checkout requires a
   // matched, verified counselor from the live pool.
-  if (!counselors.some(c => c.slug === parsed.data.counselorSlug)) {
+  const pool = await listPublicCounselors();
+  if (!pool.some(c => c.slug === parsed.data.counselorSlug)) {
     return NextResponse.json(
       { error: "No verified counselor is available to match you yet, so checkout is closed and no payment was taken. Join the waitlist and we will email you when matching opens." },
       { status: 409 });
   }
   const { region, planId } = parsed.data;
+  const plan = await findPlan(region, planId);
+  if (!plan) return NextResponse.json({ error: "That plan is not available. No payment was taken." }, { status: 400 });
+  const override = { name: plan.name, price: plan.price, days: plan.days, currency: plan.currency };
   try {
-    const order = await createOrder(region, planId);
-    const expected = expectedAmount(region, planId);
+    const order = await createOrder(region, planId, override);
+    const expected = expectedAmount(region, planId, override);
     return NextResponse.json({
       orderId: order.id, status: order.status, approveUrl: order.approveUrl,
       amount: expected.value, currency: expected.currency, planId, region

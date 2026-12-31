@@ -33,8 +33,15 @@ export class PayPalApiError extends Error {
   }
 }
 
-/** Expected charge for a plan, computed server-side. Throws on unknown plan. */
-export function expectedAmount(region: Region, planId: string): { value: string; currency: "USD" | "GBP"; amountCents: number } {
+export interface PlanOverride { name: string; price: number; days: number; currency?: "USD" | "GBP"; }
+
+/** Expected charge for a plan, computed server-side from the admin-managed
+ *  plan when provided, else the code defaults. Throws on unknown plan. */
+export function expectedAmount(region: Region, planId: string, override?: PlanOverride): { value: string; currency: "USD" | "GBP"; amountCents: number } {
+  if (override) {
+    return { value: override.price.toFixed(2), currency: override.currency || regionConfig[region].currency,
+      amountCents: Math.round(override.price * 100) };
+  }
   const plan = getPlan(planId);
   if (!plan) throw new Error(`Unknown plan: ${planId}`);
   const amount = plan.price[region];
@@ -46,15 +53,15 @@ export function buildCustomId(region: Region, planId: string): string {
 }
 export function parseCustomId(customId: string | undefined | null): { planId: string; region: Region } | null {
   if (!customId) return null;
-  const m = /^calmwords:(starter|standard|premium):(us|uk)$/.exec(customId);
+  const m = /^calmwords:([a-z0-9]+(?:-[a-z0-9]+)*):(us|uk)$/.exec(customId);
   return m ? { planId: m[1], region: m[2] as Region } : null;
 }
 
 /** Pure order-payload builder (unit-tested, no network). */
-export function buildOrderPayload(region: Region, planId: string, siteUrl: string = config.siteUrl) {
-  const plan = getPlan(planId);
+export function buildOrderPayload(region: Region, planId: string, siteUrl: string = config.siteUrl, override?: PlanOverride) {
+  const plan = override || getPlan(planId);
   if (!plan) throw new Error(`Unknown plan: ${planId}`);
-  const { value, currency } = expectedAmount(region, planId);
+  const { value, currency } = expectedAmount(region, planId, override);
   const base = siteUrl.replace(/\/$/, "");
   return {
     intent: "CAPTURE" as const,
@@ -116,8 +123,8 @@ async function paypalFetch(path: string, init: RequestInit = {}): Promise<Record
 }
 
 export interface CreatedOrder { id: string; status: string; approveUrl: string }
-export async function createOrder(region: Region, planId: string): Promise<CreatedOrder> {
-  const payload = buildOrderPayload(region, planId);
+export async function createOrder(region: Region, planId: string, override?: PlanOverride): Promise<CreatedOrder> {
+  const payload = buildOrderPayload(region, planId, config.siteUrl, override);
   const data = await paypalFetch("/v2/checkout/orders", {
     method: "POST",
     headers: { "PayPal-Request-Id": `calmwords-${planId}-${region}-${Date.now()}` },

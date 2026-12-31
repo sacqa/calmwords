@@ -7,6 +7,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { runtimeStore, type PaymentRecord } from "./store";
+import { recordSiteOrder } from "./site-data";
 
 export type { PaymentRecord };
 
@@ -15,6 +16,10 @@ export async function recordPayment(rec: Omit<PaymentRecord, "createdAt">): Prom
   if (existing) return { record: existing, duplicate: true, persistedTo: "memory" };
   const record: PaymentRecord = { ...rec, createdAt: new Date().toISOString() };
   runtimeStore.payments.push(record);
+  // Persist into the admin-managed store so Orders survives restarts.
+  await recordSiteOrder({ provider: rec.provider, orderId: rec.orderId, captureId: rec.captureId,
+    planId: rec.planId, region: rec.region, amountCents: rec.amountCents,
+    currency: rec.currency, status: rec.status, createdAt: record.createdAt }).catch(() => {});
   runtimeStore.processedOrders.add(rec.orderId);
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

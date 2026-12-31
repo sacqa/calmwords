@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyWebhookSignature, parseCustomId, expectedAmount, isPayPalConfigured } from "@/lib/paypal";
 import { recordPayment } from "@/lib/payments";
 import { runtimeStore } from "@/lib/store";
+import { findPlan } from "@/lib/site-data";
 
 export async function POST(req: Request) {
   const event = await req.json().catch(() => null) as Record<string, unknown> | null;
@@ -27,7 +28,9 @@ export async function POST(req: Request) {
       ? String(((resource.supplementary_data as Record<string, unknown>).related_ids as Record<string, unknown> | undefined)?.order_id || "")
       : "";
     if (meta && orderId) {
-      const expected = expectedAmount(meta.region, meta.planId);
+      const plan = await findPlan(meta.region, meta.planId);
+      const expected = expectedAmount(meta.region, meta.planId,
+        plan ? { name: plan.name, price: plan.price, days: plan.days, currency: plan.currency } : undefined);
       if (String(amount.value) === expected.value && String(amount.currency_code) === expected.currency) {
         await recordPayment({
           provider: "paypal", orderId,

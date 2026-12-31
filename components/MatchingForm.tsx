@@ -1,18 +1,18 @@
 "use client";
 import { useMemo, useState } from "react"; import Link from "next/link";
-import { concerns, plans } from "@/lib/data"; import { regionConfig, type Region } from "@/lib/regions";
-import { matchCounselors, type MatchResult } from "@/lib/matching"; import { formatPrice } from "@/lib/pricing";
+import { concerns } from "@/lib/data"; import type { SitePlan, SiteCounselor } from "@/lib/site-data"; import { regionConfig, type Region } from "@/lib/regions";
+import type { MatchResult } from "@/lib/matching"; import { formatPrice } from "@/lib/pricing";
 import { CounselorCard } from "./Cards";
 const steps = ["Age","Location","Language","Concerns","Preferences","Budget","Consent"];
-export default function MatchingForm({ region }: { region: Region }) {
+export default function MatchingForm({ region, plans }: { region: Region; plans: SitePlan[] }) {
   const c = regionConfig[region];
   const [step, setStep] = useState(0); const [result, setResult] = useState<MatchResult | null>(null);
   const [age, setAge] = useState<boolean | null>(null); const [jurisdiction, setJurisdiction] = useState(c.jurisdictions[0]);
   const [language, setLanguage] = useState("English"); const [picked, setPicked] = useState<string[]>([]);
   const [gender, setGender] = useState<"female"|"male"|"nonbinary"|"no-preference">("no-preference");
   const [comm, setComm] = useState("Longer, thoughtful replies"); const [schedule, setSchedule] = useState("Weekdays");
-  const [budget, setBudget] = useState("standard"); const [consent, setConsent] = useState(false);
-  const [plan, setPlan] = useState("standard"); const [chosen, setChosen] = useState<string>("");
+  const [budget, setBudget] = useState(plans.find(p=>p.featured)?.slug || plans[0]?.slug || "standard"); const [consent, setConsent] = useState(false);
+  const [plan, setPlan] = useState(plans.find(p=>p.featured)?.slug || plans[0]?.slug || "standard"); const [chosen, setChosen] = useState<string>("");
   const [checkoutMsg, setCheckoutMsg] = useState(""); const [paying, setPaying] = useState(false);
   const progress = useMemo(()=>Math.round(((step+1)/steps.length)*100),[step]);
   const toggle = (x:string)=>setPicked(p=>p.includes(x)?p.filter(y=>y!==x):[...p,x].slice(0,5));
@@ -22,9 +22,9 @@ export default function MatchingForm({ region }: { region: Region }) {
     try {
       const res = await fetch("/api/matching", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload) });
       const data = await res.json();
-      // Re-run locally to get full counselor objects (API returns slugs/reasons only).
-      setResult(matchCounselors(payload)); void data;
-    } catch { setResult(matchCounselors(payload)); }
+      setResult({ status: data.status, matches: (data.matches || []).map((m: { counselor: SiteCounselor; reasons: string[] }) =>
+        ({ counselor: m.counselor, score: 0, reasons: m.reasons })) } as MatchResult);
+    } catch { setResult({ status: "waitlist", matches: [] }); }
   }
   async function checkout() {
     setPaying(true); setCheckoutMsg("");
@@ -43,7 +43,7 @@ export default function MatchingForm({ region }: { region: Region }) {
         <p className="mt-2">We cannot match you today. If you need support now, please use the crisis resources in the footer or talk to a trusted adult.</p></div>}
       {result.status === "waitlist" && <div className="glass-mint rounded-3xl p-5 sm:p-6"><h2 className="font-heading text-2xl font-bold text-deep">No eligible {c.counselor} available yet</h2>
         <p className="mt-2">We would rather wait than match you with someone who cannot legally or safely work with you in {jurisdiction}. Join the waitlist and you will not be charged.</p>
-        <Link href={`/${region}/contact`} className="mt-4 inline-block btn-primary rounded-full px-5 py-2.5 font-semibold">Join the waitlist</Link></div>}
+        <Link href={`/${region}/counselors`} className="mt-4 inline-block btn-primary rounded-full px-5 py-2.5 font-semibold">Join the waitlist</Link></div>}
       {result.status === "matched" && <>
         <h2 className="font-heading text-3xl font-bold text-deep">Your matches</h2>
         <p className="text-ink/70">Eligibility was checked first, then expertise and availability. Every counselor shown here is credential-verified.</p>
@@ -58,9 +58,9 @@ export default function MatchingForm({ region }: { region: Region }) {
         <div className="glass-strong rounded-3xl p-5 sm:p-6">
           <h3 className="font-heading text-xl font-bold text-deep">Choose a plan</h3>
           <div className="mt-4 grid gap-3 md:grid-cols-3">{plans.map(p=>(
-            <label key={p.id} className={`glass cursor-pointer rounded-3xl p-4 transition ${plan===p.id?"ring-2 ring-primary/60":""}`}>
-              <input type="radio" name="plan" className="mr-2" checked={plan===p.id} onChange={()=>setPlan(p.id)} />
-              <strong>{p.name}</strong> — {formatPrice(region,p.price[region])}{p.days===7?" / 7 days":" / month"}
+            <label key={p.id} className={`glass cursor-pointer rounded-3xl p-4 transition ${plan===p.slug?"ring-2 ring-primary/60":""}`}>
+              <input type="radio" name="plan" className="mr-2" checked={plan===p.slug} onChange={()=>setPlan(p.slug)} />
+              <strong>{p.name}</strong> — {formatPrice(region,p.price)} / {p.periodLabel}
               <span className="block text-sm text-ink/70">{p.replyRhythm}</span>
             </label>))}</div>
           <button disabled={!chosen || paying} onClick={checkout} className="mt-5 btn-primary rounded-full px-6 py-3 font-semibold disabled:opacity-40">
@@ -106,9 +106,9 @@ export default function MatchingForm({ region }: { region: Region }) {
             {["Weekdays","Evenings","Weekends","No preference"].map(x=><option key={x}>{x}</option>)}</select></div></div>}
       {step===5 && <fieldset><legend className="font-heading text-2xl font-bold text-deep">What budget feels sustainable?</legend>
         <div className="mt-4 space-y-3">{plans.map(p=>(
-          <label key={p.id} className={`glass block cursor-pointer rounded-3xl p-4 transition ${budget===p.id?"ring-2 ring-primary/60":""}`}>
-            <input type="radio" name="budget" className="mr-2" checked={budget===p.id} onChange={()=>setBudget(p.id)} />
-            <strong>{p.name}</strong> — {formatPrice(region,p.price[region])}{p.days===7?" for 7 days":" per month"}</label>))}</div></fieldset>}
+          <label key={p.id} className={`glass block cursor-pointer rounded-3xl p-4 transition ${budget===p.slug?"ring-2 ring-primary/60":""}`}>
+            <input type="radio" name="budget" className="mr-2" checked={budget===p.slug} onChange={()=>setBudget(p.slug)} />
+            <strong>{p.name}</strong> — {formatPrice(region,p.price)} / {p.periodLabel}</label>))}</div></fieldset>}
       {step===6 && <div><h2 className="font-heading text-2xl font-bold text-deep">Before we match you</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-ink/80">
           <li>You can write any time; replies arrive in your {c.counselor}&rsquo;s published working hours.</li>

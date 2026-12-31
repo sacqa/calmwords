@@ -3,11 +3,13 @@ import { Resend } from "resend";
 import { contactSchema } from "@/lib/validation";
 import { hasResend } from "@/lib/config";
 import { serviceClient } from "@/lib/supabase-server";
+import { addTicket, addWaitlistEntry } from "@/lib/site-data";
 
 /**
- * Contact form: stored as a support_tickets row when Supabase is configured,
- * otherwise emailed via Resend when that is configured. If neither is
- * connected the form honestly says so (503) and nothing is kept.
+ * Contact form: stored as a support_tickets row when Supabase is configured;
+ * otherwise saved to the admin-managed site store so it appears in the
+ * admin panel Tickets section (and emailed via Resend too when configured).
+ * Waitlist-topic messages also join the waitlist.
  */
 export async function POST(req: Request) {
   const parsed = contactSchema.safeParse(await req.json().catch(() => null));
@@ -23,6 +25,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ ticketId: String(data.id).slice(0, 8).toUpperCase() }, { status: 201 });
     }
   }
+  // Built-in store: admin sees every ticket in the panel.
+  const ticket = await addTicket({ name, email, topic, message });
+  if (/waitlist/i.test(topic)) await addWaitlistEntry(email, "us", message.slice(0, 300)).catch(() => {});
   if (hasResend()) {
     const from = process.env.EMAIL_FROM || "CalmWords <hello@example.com>";
     const inbox = (from.match(/<([^>]+)>/)?.[1] || from).trim();
@@ -32,9 +37,7 @@ export async function POST(req: Request) {
       subject: `CalmWords contact: ${topic}`,
       text: `From: ${name} <${email}>\nTopic: ${topic}\n\n${message}`
     });
-    if (!error) return NextResponse.json({ ticketId: "EMAIL" }, { status: 201 });
+    void error;
   }
-  return NextResponse.json(
-    { error: "Our contact form is not connected yet, so your message was not stored. Please try again once accounts open." },
-    { status: 503 });
+  return NextResponse.json({ ticketId: ticket.id.slice(0, 8).toUpperCase() }, { status: 201 });
 }

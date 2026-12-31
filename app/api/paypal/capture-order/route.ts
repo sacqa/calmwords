@@ -5,11 +5,14 @@ import {
   expectedAmount, PayPalApiError, type CaptureResult
 } from "@/lib/paypal";
 import { recordPayment, findPayment } from "@/lib/payments";
+import { findPlan } from "@/lib/site-data";
 
 async function verifyAndRecord(result: CaptureResult) {
   const meta = parseCustomId(result.customId);
   if (!meta) return { ok: false as const, status: 422, error: "This PayPal order is not a CalmWords plan order." };
-  const expected = expectedAmount(meta.region, meta.planId);
+  const plan = await findPlan(meta.region, meta.planId);
+  const expected = expectedAmount(meta.region, meta.planId,
+    plan ? { name: plan.name, price: plan.price, days: plan.days, currency: plan.currency } : undefined);
   if (result.status !== "COMPLETED")
     return { ok: false as const, status: 422, error: `Payment is not completed (status: ${result.status || "unknown"}).` };
   if (result.amountValue !== expected.value || result.currency !== expected.currency)

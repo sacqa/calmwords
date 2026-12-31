@@ -25,10 +25,11 @@ export class AuthError extends Error {
 
 export interface BuiltinUser {
   id: string; email: string; role: Role; createdAt: string;
+  disabled?: boolean;
   passwordHash: string; salt: string;
   scrypt: { N: number; r: number; p: number; keylen: number };
 }
-export type PublicUser = Pick<BuiltinUser, "id" | "email" | "role" | "createdAt">;
+export type PublicUser = Pick<BuiltinUser, "id" | "email" | "role" | "createdAt"> & { disabled: boolean };
 
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
 
@@ -127,7 +128,12 @@ export function clientIp(req: Request): string {
 /* ---------- register / login ---------- */
 
 function publicUser(u: BuiltinUser): PublicUser {
-  return { id: u.id, email: u.email, role: u.role, createdAt: u.createdAt };
+  return { id: u.id, email: u.email, role: u.role, createdAt: u.createdAt, disabled: u.disabled === true };
+}
+
+/** Test hook: drop the in-memory cache so a fresh data dir is re-read. */
+export function __resetAuthStoreForTests(): void {
+  store.users = null; store.persistent = null; store.queue = Promise.resolve();
 }
 
 export function roleForEmail(email: string): Role {
@@ -167,11 +173,75 @@ export async function loginUser(emailRaw: string, password: string): Promise<Pub
   if (!(await verifyPassword(password, user))) {
     throw new AuthError(401, "Email or password is incorrect.");
   }
-  // Re-resolve role on each login so ADMIN_EMAILS changes take effect.
-  const role = roleForEmail(email);
-  if (role !== user.role) {
-    user.role = role;
+  if (user.disabled) {
+    throw new AuthError(403, "This account has been disabled. Please contact support.");
+  }
+  // The ADMIN_EMAILS allowlist always grants admin; otherwise the stored
+  // role stands, so roles changed in the admin panel persist across logins.
+  if (roleForEmail(email) === "admin" && user.role !== "admin") {
+    user.role = "admin";
     await withLock(() => persist(users));
   }
   return publicUser(user);
+}
+
+
+/* ---------- admin user management (never exposes password hashes) ---------- */
+
+export async function listUsers(): Promise<PublicUser[]> {
+  const users = await loadUsers();
+  return [...users.values()]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map(publicUser);
+}
+
+export async function findUserByEmail(emailRaw: string): Promise<PublicUser | null> {
+  const users = await loadUsers();
+  const user = users.get(emailRaw.trim().toLowerCase());
+  return user ? publicUser(user) : null;
+}
+
+function adminCount(users: Map<string, BuiltinUser>): number {
+  return [...users.values()].filter(u => u.role === "admin" && !u.disabled).length;
+}
+
+function guardNotSelfOrLastAdmin(
+  users: Map<string, BuiltinUser>, target: BuiltinUser, actorEmail: string, verb: string
+): void {
+  if (target.email === actorEmail.trim().toLowerCase()) {
+    throw new AuthError(400, `You cannot ${verb} your own account.`);
+  }
+  if (target.role === "admin" && !target.disabled && adminCount(users) <= 1) {
+    throw new AuthError(400, `You cannot ${verb} the last remaining admin.`);
+  }
+}
+
+export async function adminUpdateUser(
+  id: string, patch: { role?: Role; disabled?: boolean }, actorEmail: string
+): Promise<PublicUser> {
+  return withLock(async () => {
+    const users = await loadUsers();
+    const target = [...users.values()].find(u => u.id === id);
+    if (!target) throw new AuthError(404, "User not found.");
+    const demoting = patch.role !== undefined && patch.role !== "admin" && target.role === "admin";
+    const disabling = patch.disabled === true && !target.disabled;
+    if (demoting) guardNotSelfOrLastAdmin(users, target, actorEmail, "demote");
+    if (disabling) guardNotSelfOrLastAdmin(users, target, actorEmail, "disable");
+    if (patch.role !== undefined) target.role = patch.role;
+    if (patch.disabled !== undefined) target.disabled = patch.disabled;
+    await persist(users);
+    return publicUser(target);
+  });
+}
+
+export async function adminDeleteUser(id: string, actorEmail: string): Promise<PublicUser> {
+  return withLock(async () => {
+    const users = await loadUsers();
+    const target = [...users.values()].find(u => u.id === id);
+    if (!target) throw new AuthError(404, "User not found.");
+    guardNotSelfOrLastAdmin(users, target, actorEmail, "delete");
+    users.delete(target.email);
+    await persist(users);
+    return publicUser(target);
+  });
 }

@@ -28,7 +28,8 @@ describe("PayPal order payload (server-side amounts)", () => {
     expect(parseCustomId(buildCustomId("uk", "premium"))).toEqual({ planId: "premium", region: "uk" });
     expect(parseCustomId("something-else")).toBeNull();
     expect(parseCustomId(null)).toBeNull();
-    expect(parseCustomId("calmwords:gold:us")).toBeNull();
+    expect(parseCustomId("calmwords:gold:us")).toEqual({ planId: "gold", region: "us" }); // admin-defined slugs
+    expect(parseCustomId("calmwords:Bad Slug:us")).toBeNull();
   });
   it("payload carries no health/intake/message fields", () => {
     const json = JSON.stringify(buildOrderPayload("us", "standard", "https://example.com")).toLowerCase();

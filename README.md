@@ -93,6 +93,52 @@ provider automatically:
    `/dashboard`. Alternative to the allowlist: insert a `user_roles` row
    granting your profile the `super_admin` or `operations_admin` role.
 
+## Admin panel — manage the whole website
+
+Sign in as admin (register **noonnashpati@gmail.com** with your own password)
+and open **`/dashboard/admin`**. The panel controls the entire website —
+every change goes live immediately, no redeploy, and is recorded in the
+audit log:
+
+- **Overview** — real counts (users, counselors, plans, posts, waitlist,
+  tickets, orders) + system/integration status (no secret values shown).
+- **Settings** — site name, tagline, contact email, announcement banner
+  on/off + text, homepage hero heading/subheading, footer text, and
+  **maintenance mode** (public pages show a maintenance page; login and
+  the admin panel always stay open, and a signed-in admin can browse
+  normally).
+- **Plans** — add/edit/delete pricing plans per region (price, currency,
+  period, features, active, featured, sort). Public pricing and checkout
+  amounts use these; inactive plans cannot be bought.
+- **Counselors** — add/edit/delete counselors (credentials, license,
+  jurisdictions, languages, specialties, capacity, photo URL). Only
+  counselors marked **verified + active** appear publicly, in matching,
+  and at checkout — until then matching waitlists and checkout refuses
+  payment. Add real, credential-checked people only.
+- **Blog** — add/edit/delete posts (slug, excerpt, body, region, SEO
+  fields). Drafts are hidden publicly; publish only after clinical review.
+- **FAQs** — add/edit/delete, sort order, active on/off, per region.
+- **Pages & content** — edit page texts by key (`about`, `how-it-works`,
+  `home.how-it-works`, `home.cta`).
+- **Users** — every account: change role (customer/counselor/admin),
+  disable/enable sign-in, delete. You cannot demote, disable or delete
+  yourself or the last remaining admin. Passwords are never shown.
+- **Waitlist / Tickets** — waitlist sign-ups and contact-form messages,
+  with status tracking and delete.
+- **Orders** — recorded payments, deletable records.
+- **Audit log** — who changed what, when (never message content/passwords).
+- **Backup** — download the full site data as one JSON file, or restore a
+  previous backup. Backups never include user accounts or passwords, and
+  restoring never overwrites them.
+
+Data lives in `data/site.json` next to `data/users.json` (or `AUTH_DATA_DIR`
+if set), seeded from the code defaults on first run. Same persistence
+caveat as accounts: set `AUTH_DATA_DIR` to a persistent path on Hostinger,
+download backups regularly, and move to Supabase for production (the
+`lib/site-data.ts` functions are the swap seam). Every `/api/admin/*`
+route re-checks the admin session server-side (401 signed out, 403
+non-admin).
+
 ## Configure other integrations
 Copy `.env.example` to `.env.local` and fill in:
 - `RESEND_API_KEY`, `EMAIL_FROM` for generic transactional email (never clinical content).

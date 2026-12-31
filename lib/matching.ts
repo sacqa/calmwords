@@ -18,7 +18,7 @@ export function matchCounselors(intake: Intake, pool: Counselor[] = counselors):
     c.jurisdictions.includes(intake.jurisdiction) &&
     c.languages.includes(intake.language) &&
     c.activeClients < c.capacity &&
-    new Date(c.credentialExpires) > new Date()
+    (!c.credentialExpires || new Date(c.credentialExpires) > new Date())
   );
   if (!eligible.length) return { status: "waitlist", matches: [] };
   const scored = eligible.map(c => {

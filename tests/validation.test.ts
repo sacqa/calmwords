@@ -16,6 +16,7 @@ describe("validation", () => {
   });
   it("checkout only allows known plans", () => {
     expect(checkoutSchema.safeParse({region:"uk",planId:"standard"}).success).toBe(true);
-    expect(checkoutSchema.safeParse({region:"uk",planId:"free"}).success).toBe(false);
+    expect(checkoutSchema.safeParse({region:"uk",planId:"free"}).success).toBe(true); // admin-defined plan slugs
+    expect(checkoutSchema.safeParse({region:"uk",planId:"Bad Slug!"}).success).toBe(false);
   });
 });

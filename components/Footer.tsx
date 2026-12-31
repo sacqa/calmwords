@@ -1,5 +1,7 @@
 import Link from "next/link"; import { regionConfig, type Region } from "@/lib/regions";
-export default function Footer({ region }: { region: Region }) {
+import { getSettings } from "@/lib/site-data";
+export default async function Footer({ region }: { region: Region }) {
+  const settings = await getSettings();
   const c = regionConfig[region];
   const cols: [string, [string,string][]][] = [
     ["Service", [["How It Works",`/${region}/how-it-works`],["Pricing",`/${region}/pricing`],[`Find a ${c.counselor}`,`/${region}/${c.counselors}`],["Become a "+c.counselor,`/${region}/become-a-counselor`]]],
@@ -13,8 +15,9 @@ export default function Footer({ region }: { region: Region }) {
       <div aria-hidden className="pointer-events-none absolute -bottom-40 left-0 h-72 w-72 rounded-full bg-peach/15 blur-3xl" />
       <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 sm:grid-cols-2 md:grid-cols-5">
         <div>
-          <p className="font-heading text-xl font-bold text-white">CalmWords</p>
-          <p className="mt-2 text-sm text-mint/80">A quiet room, in writing. Private text {c.counseling} for adults in the {c.country}.</p>
+          <p className="font-heading text-xl font-bold text-white">{settings.siteName}</p>
+          <p className="mt-2 text-sm text-mint/80">{settings.tagline}. Private text {c.counseling} for adults in the {c.country}.</p>
+          {settings.contactEmail && <p className="mt-2 text-sm text-mint/80">Contact: <a className="underline" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a></p>}
           <p className="mt-4 rounded-3xl border border-white/15 bg-white/10 p-4 text-sm backdrop-blur-md"><strong className="text-white">Not an emergency service.</strong> Messages are not continuously monitored. {c.crisis[0].name}: {c.crisis[0].detail}</p>
         </div>
         {cols.map(([title, links]) => (
@@ -23,7 +26,7 @@ export default function Footer({ region }: { region: Region }) {
           </nav>
         ))}
       </div>
-      <p className="relative border-t border-white/10 px-4 py-5 text-center text-xs leading-relaxed text-mint/70">CalmWords is onboarding verified counselors; matching opens once they are approved, and nobody is charged before then. Legal and clinical copy is draft pending qualified review.</p>
+      <p className="relative border-t border-white/10 px-4 py-5 text-center text-xs leading-relaxed text-mint/70">{settings.footerText}</p>
     </footer>
   );
 }

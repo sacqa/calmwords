@@ -7,9 +7,13 @@ const nav: Record<string,[string,string][]> = {
   counselor: [["Queue","/dashboard/counselor"],["Clients","/dashboard/counselor/clients"],
     ["Availability","/dashboard/counselor/availability"],["Credentials","/dashboard/counselor/credentials"],
     ["Safety","/dashboard/counselor/safety"]],
-  admin: [["Overview","/dashboard/admin"],["Customers","/dashboard/admin/customers"],
-    ["Counselors","/dashboard/admin/counselors"],["Payments","/dashboard/admin/payments"],
-    ["Content & SEO","/dashboard/admin/content"],["Audit Log","/dashboard/admin/audit"]]
+  admin: [["Overview","/dashboard/admin"],["Settings","/dashboard/admin/settings"],
+    ["Plans","/dashboard/admin/plans"],["Counselors","/dashboard/admin/counselors"],
+    ["Blog","/dashboard/admin/blog"],["FAQs","/dashboard/admin/faqs"],
+    ["Pages","/dashboard/admin/content"],["Users","/dashboard/admin/users"],
+    ["Waitlist","/dashboard/admin/waitlist"],["Tickets","/dashboard/admin/tickets"],
+    ["Orders","/dashboard/admin/orders"],["Audit Log","/dashboard/admin/audit"],
+    ["Backup","/dashboard/admin/backup"]]
 };
 export default function DashboardShell({ role, title, children }:
   { role:"customer"|"counselor"|"admin"; title:string; children:React.ReactNode }) {

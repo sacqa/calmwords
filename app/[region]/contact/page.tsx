@@ -7,6 +7,7 @@ async function getRegion(params: Promise<{region:string}>): Promise<Region> {
 }
 
 import ContactForm from "@/components/ContactForm";
+export const dynamic = "force-dynamic";
 export async function generateMetadata({params}:{params:Promise<{region:string}>}){
   const region=await getRegion(params); return pageMetadata(region,"/contact","Contact Us","Contact the CalmWords support team. Not for emergencies.");
 }

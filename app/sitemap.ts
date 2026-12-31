@@ -1,7 +1,10 @@
 import type { MetadataRoute } from "next"; import { config } from "@/lib/config";
-import { counselors, articles } from "@/lib/data";
+import { listPublicCounselors, listPublishedPosts } from "@/lib/site-data";
+export const dynamic = "force-dynamic";
 const pages = ["","/how-it-works","/pricing","/faq","/blog","/about","/clinical-standards","/counselor-verification","/contact","/help","/become-a-counselor","/crisis-support","/accessibility","/editorial-policy","/security","/online-text-therapy"];
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const counselors = await listPublicCounselors();
+  const articles = await listPublishedPosts();
   const urls: MetadataRoute.Sitemap = [{ url: config.siteUrl, changeFrequency: "weekly", priority: 1 }];
   for (const region of ["us","uk"] as const) {
     const local = [...pages,
